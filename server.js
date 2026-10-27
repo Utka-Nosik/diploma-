@@ -1,7 +1,9 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
+const { connectDB, isDbConnected } = require('./config/db');
 const authRoutes = require('./routes/auth');
 const usersRoutes = require('./routes/users');
 const artworksRoutes = require('./routes/artworks');
@@ -35,25 +37,29 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     app: 'ArtEX Platform Backend',
-    version: '1.1.0',
+    version: '1.2.0',
+    database: isDbConnected() ? 'MongoDB Atlas (Connected)' : 'Local File Store (db.json)',
     timestamp: new Date().toISOString()
   });
 });
 
 // Legacy backward-compatible route for current frontend prototype
-app.get('/api/user/:id', (req, res) => {
-  const user = store.getUserById(req.params.id);
-  if (user) {
-    res.json(user);
-  } else {
-    res.status(404).json({ error: "Пользователь не найден" });
+app.get('/api/user/:id', async (req, res, next) => {
+  try {
+    const user = await store.getUserById(req.params.id);
+    if (user) {
+      res.json(user);
+    } else {
+      res.status(404).json({ error: "Пользователь не найден" });
+    }
+  } catch (err) {
+    next(err);
   }
 });
 
 app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'frontend', 'login.html'));
 });
-
 
 // Modular API Routers
 app.use('/api/auth', authRoutes);
@@ -76,20 +82,26 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start server only when executed directly
+// Start server
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`===============================================`);
-    console.log(`🚀 ArtEX Backend Server is running!`);
-    console.log(`📡 URL: http://localhost:${PORT}`);
-    console.log(`🎨 Frontend served at: http://localhost:${PORT}/index.html`);
-    console.log(`🔍 Health check: http://localhost:${PORT}/api/health`);
-    console.log(`👥 Users API: http://localhost:${PORT}/api/users`);
-    console.log(`🖼️ Artworks API: http://localhost:${PORT}/api/artworks`);
-    console.log(`🛡️ Commissions API: http://localhost:${PORT}/api/commissions`);
-    console.log(`💬 Chats API: http://localhost:${PORT}/api/chats`);
-    console.log(`===============================================`);
-  });
+  (async () => {
+    // Attempt MongoDB connection if configured in .env
+    await connectDB();
+
+    app.listen(PORT, () => {
+      console.log(`===============================================`);
+      console.log(`🚀 ArtEX Backend Server is running!`);
+      console.log(`📡 URL: http://localhost:${PORT}`);
+      console.log(`🎨 Frontend served at: http://localhost:${PORT}/index.html`);
+      console.log(`🔍 Health check: http://localhost:${PORT}/api/health`);
+      console.log(`💾 Database Mode: ${isDbConnected() ? 'MongoDB Atlas (Cloud)' : 'Local fallback (data/db.json)'}`);
+      console.log(`👥 Users API: http://localhost:${PORT}/api/users`);
+      console.log(`🖼️ Artworks API: http://localhost:${PORT}/api/artworks`);
+      console.log(`🛡️ Commissions API: http://localhost:${PORT}/api/commissions`);
+      console.log(`💬 Chats API: http://localhost:${PORT}/api/chats`);
+      console.log(`===============================================`);
+    });
+  })();
 }
 
 module.exports = app;

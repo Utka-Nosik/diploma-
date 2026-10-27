@@ -1,10 +1,16 @@
 /**
- * In-memory / JSON-backed data store for ArtEX.
- * Automatically persists to db.json on writes with atomic file handling.
+ * Hybrid Data Store for ArtEX.
+ * Seamlessly connects to MongoDB Atlas (cloud database) when configured,
+ * and gracefully falls back to local data/db.json when running offline or without MONGODB_URI.
  */
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
+const { isDbConnected } = require('../config/db');
+
+const User = require('../models/User');
+const Artwork = require('../models/Artwork');
+const Commission = require('../models/Commission');
+const Chat = require('../models/Chat');
 
 const DB_PATH = path.join(__dirname, 'db.json');
 
@@ -136,11 +142,11 @@ const INITIAL_DATA = {
       clientName: "Bakdaulet_Client",
       price: 45000,
       currency: "KZT",
-      status: "in_progress", // requested | accepted | payment_held | in_progress | delivered | completed | disputed | cancelled
+      status: "in_progress",
       escrowValidator: {
         isHeld: true,
         heldAmount: 45000,
-        platformFee: 2250, // 5%
+        platformFee: 2250,
         heldAt: "2026-10-21T11:00:00Z",
         releasedAt: null,
         validationNote: "Payment safely held by ArtEX Escrow Validator. Funds protected until client confirms final delivery."
@@ -194,10 +200,10 @@ const INITIAL_DATA = {
 
 class Store {
   constructor() {
-    this.data = this._load();
+    this.data = this._loadLocal();
   }
 
-  _load() {
+  _loadLocal() {
     try {
       if (fs.existsSync(DB_PATH)) {
         const raw = fs.readFileSync(DB_PATH, 'utf-8');
@@ -206,11 +212,11 @@ class Store {
     } catch (err) {
       console.warn('[ArtEX Store] Could not read db.json, using seed defaults:', err.message);
     }
-    this._save(INITIAL_DATA);
+    this._saveLocal(INITIAL_DATA);
     return JSON.parse(JSON.stringify(INITIAL_DATA));
   }
 
-  _save(newData) {
+  _saveLocal(newData) {
     try {
       const dataToSave = newData || this.data;
       fs.writeFileSync(DB_PATH, JSON.stringify(dataToSave, null, 2), 'utf-8');
@@ -220,15 +226,29 @@ class Store {
   }
 
   // --- Users ---
-  getUsers(query = {}) {
+  async getUsers(query = {}) {
+    if (isDbConnected()) {
+      const filter = {};
+      if (query.role) filter.role = query.role.toLowerCase();
+      if (query.search) {
+        const s = query.search;
+        filter.$or = [
+          { username: { $regex: s, $options: 'i' } },
+          { bio: { $regex: s, $options: 'i' } },
+          { location: { $regex: s, $options: 'i' } }
+        ];
+      }
+      return await User.find(filter).select('-_id -__v').lean();
+    }
+
     let result = this.data.users;
     if (query.role) {
       result = result.filter(u => u.role.toLowerCase() === query.role.toLowerCase());
     }
     if (query.search) {
       const s = query.search.toLowerCase();
-      result = result.filter(u => 
-        u.username.toLowerCase().includes(s) || 
+      result = result.filter(u =>
+        u.username.toLowerCase().includes(s) ||
         (u.bio && u.bio.toLowerCase().includes(s)) ||
         (u.location && u.location.toLowerCase().includes(s))
       );
@@ -236,14 +256,35 @@ class Store {
     return result;
   }
 
-  getUserById(idOrUsername) {
-    return this.data.users.find(u => 
-      u.id === idOrUsername || 
+  async getUserById(idOrUsername) {
+    if (!idOrUsername) return null;
+
+    if (isDbConnected()) {
+      return await User.findOne({
+        $or: [
+          { id: idOrUsername },
+          { username: { $regex: new RegExp(`^${idOrUsername}$`, 'i') } }
+        ]
+      }).select('-_id -__v').lean();
+    }
+
+    return this.data.users.find(u =>
+      u.id === idOrUsername ||
       u.username.toLowerCase() === idOrUsername.toLowerCase()
     ) || null;
   }
 
-  createUser(userData) {
+  async getUserByEmail(email) {
+    if (!email) return null;
+
+    if (isDbConnected()) {
+      return await User.findOne({ email: email.toLowerCase() }).select('-_id -__v').lean();
+    }
+
+    return this.data.users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
+  }
+
+  async createUser(userData) {
     const id = `u_${Date.now()}`;
     const newUser = {
       id,
@@ -251,21 +292,52 @@ class Store {
       stats: { completedCommissions: 0, rating: 5.0, reviewsCount: 0, activeOrders: 0 },
       ...userData
     };
+
+    if (isDbConnected()) {
+      const created = await User.create(newUser);
+      const plain = created.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+
     this.data.users.push(newUser);
-    this._save();
+    this._saveLocal();
     return newUser;
   }
 
-  updateUser(id, updates) {
+  async updateUser(id, updates) {
+    if (isDbConnected()) {
+      return await User.findOneAndUpdate(
+        { id },
+        { $set: updates },
+        { new: true }
+      ).select('-_id -__v').lean();
+    }
+
     const index = this.data.users.findIndex(u => u.id === id);
     if (index === -1) return null;
     this.data.users[index] = { ...this.data.users[index], ...updates };
-    this._save();
+    this._saveLocal();
     return this.data.users[index];
   }
 
   // --- Artworks ---
-  getArtworks(query = {}) {
+  async getArtworks(query = {}) {
+    if (isDbConnected()) {
+      const filter = {};
+      if (query.artistId) filter.artistId = query.artistId;
+      if (query.category) filter.category = { $regex: new RegExp(`^${query.category}$`, 'i') };
+      if (query.tag) filter.tags = query.tag.toLowerCase();
+      if (query.search) {
+        filter.$or = [
+          { title: { $regex: query.search, $options: 'i' } },
+          { description: { $regex: query.search, $options: 'i' } }
+        ];
+      }
+      return await Artwork.find(filter).sort({ createdAt: -1 }).select('-_id -__v').lean();
+    }
+
     let result = [...this.data.artworks];
     if (query.artistId) {
       result = result.filter(a => a.artistId === query.artistId);
@@ -278,40 +350,71 @@ class Store {
     }
     if (query.search) {
       const s = query.search.toLowerCase();
-      result = result.filter(a => 
-        a.title.toLowerCase().includes(s) || 
+      result = result.filter(a =>
+        a.title.toLowerCase().includes(s) ||
         a.description.toLowerCase().includes(s)
       );
     }
     return result;
   }
 
-  getArtworkById(id) {
+  async getArtworkById(id) {
+    if (isDbConnected()) {
+      return await Artwork.findOne({ id }).select('-_id -__v').lean();
+    }
     return this.data.artworks.find(a => a.id === id) || null;
   }
 
-  createArtwork(artworkData) {
+  async createArtwork(artworkData) {
     const newArt = {
       id: `art_${Date.now()}`,
       likesCount: 0,
       createdAt: new Date().toISOString(),
       ...artworkData
     };
+
+    if (isDbConnected()) {
+      const created = await Artwork.create(newArt);
+      const plain = created.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+
     this.data.artworks.unshift(newArt);
-    this._save();
+    this._saveLocal();
     return newArt;
   }
 
-  likeArtwork(id) {
+  async likeArtwork(id) {
+    if (isDbConnected()) {
+      return await Artwork.findOneAndUpdate(
+        { id },
+        { $inc: { likesCount: 1 } },
+        { new: true }
+      ).select('-_id -__v').lean();
+    }
+
     const art = this.getArtworkById(id);
     if (!art) return null;
     art.likesCount = (art.likesCount || 0) + 1;
-    this._save();
+    this._saveLocal();
     return art;
   }
 
   // --- Commissions & Escrow Validation ---
-  getCommissions(query = {}) {
+  async getCommissions(query = {}) {
+    if (isDbConnected()) {
+      const filter = {};
+      if (query.userId) {
+        filter.$or = [{ artistId: query.userId }, { clientId: query.userId }];
+      }
+      if (query.status) {
+        filter.status = query.status;
+      }
+      return await Commission.find(filter).sort({ createdAt: -1 }).select('-_id -__v').lean();
+    }
+
     let result = [...this.data.commissions];
     if (query.userId) {
       result = result.filter(c => c.artistId === query.userId || c.clientId === query.userId);
@@ -322,11 +425,14 @@ class Store {
     return result;
   }
 
-  getCommissionById(id) {
+  async getCommissionById(id) {
+    if (isDbConnected()) {
+      return await Commission.findOne({ id }).select('-_id -__v').lean();
+    }
     return this.data.commissions.find(c => c.id === id) || null;
   }
 
-  createCommission(commissionData) {
+  async createCommission(commissionData) {
     const newCommission = {
       id: `comm_${Date.now()}`,
       status: "requested",
@@ -348,18 +454,58 @@ class Store {
       ],
       ...commissionData
     };
+
+    if (isDbConnected()) {
+      const created = await Commission.create(newCommission);
+      const plain = created.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+
     this.data.commissions.unshift(newCommission);
-    this._save();
+    this._saveLocal();
     return newCommission;
   }
 
-  updateCommissionStatus(id, newStatus, meta = {}) {
+  async updateCommissionStatus(id, newStatus, meta = {}) {
+    const now = new Date().toISOString();
+
+    if (isDbConnected()) {
+      const commission = await Commission.findOne({ id });
+      if (!commission) return null;
+
+      commission.status = newStatus;
+      if (newStatus === 'payment_held') {
+        commission.escrowValidator.isHeld = true;
+        commission.escrowValidator.heldAmount = commission.price;
+        commission.escrowValidator.heldAt = now;
+        commission.escrowValidator.validationNote = "Funds safely locked in ArtEX Escrow Validator.";
+      } else if (newStatus === 'completed') {
+        commission.escrowValidator.isHeld = false;
+        commission.escrowValidator.releasedAt = now;
+        commission.escrowValidator.validationNote = "Funds released to artist upon verified client approval.";
+      } else if (newStatus === 'disputed') {
+        commission.escrowValidator.validationNote = "Dispute opened. Funds frozen pending moderator review.";
+      }
+
+      commission.timeline.push({
+        status: newStatus,
+        timestamp: now,
+        note: meta.note || `Status transitioned to ${newStatus}`
+      });
+
+      await commission.save();
+      const plain = commission.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+
     const commission = this.getCommissionById(id);
     if (!commission) return null;
 
     commission.status = newStatus;
-    const now = new Date().toISOString();
-
     if (newStatus === 'payment_held') {
       commission.escrowValidator.isHeld = true;
       commission.escrowValidator.heldAmount = commission.price;
@@ -379,37 +525,89 @@ class Store {
       note: meta.note || `Status transitioned to ${newStatus}`
     });
 
-    this._save();
+    this._saveLocal();
     return commission;
   }
 
-  submitDelivery(id, deliveryData) {
+  async submitDelivery(id, deliveryData) {
+    const now = new Date().toISOString();
+
+    if (isDbConnected()) {
+      const commission = await Commission.findOne({ id });
+      if (!commission) return null;
+      commission.delivery = {
+        ...deliveryData,
+        submittedAt: now
+      };
+      commission.status = "delivered";
+      commission.timeline.push({
+        status: "delivered",
+        timestamp: now,
+        note: "Artist submitted deliverable files for review."
+      });
+      await commission.save();
+      const plain = commission.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+
     const commission = this.getCommissionById(id);
     if (!commission) return null;
     commission.delivery = {
       ...deliveryData,
-      submittedAt: new Date().toISOString()
+      submittedAt: now
     };
     commission.status = "delivered";
     commission.timeline.push({
       status: "delivered",
-      timestamp: new Date().toISOString(),
+      timestamp: now,
       note: "Artist submitted deliverable files for review."
     });
-    this._save();
+    this._saveLocal();
     return commission;
   }
 
   // --- Chats ---
-  getChatsForUser(userId) {
+  async getChatsForUser(userId) {
+    if (isDbConnected()) {
+      return await Chat.find({ participants: userId }).select('-_id -__v').lean();
+    }
     return this.data.chats.filter(c => c.participants.includes(userId));
   }
 
-  getChatById(chatId) {
+  async getChatById(chatId) {
+    if (isDbConnected()) {
+      return await Chat.findOne({ id: chatId }).select('-_id -__v').lean();
+    }
     return this.data.chats.find(c => c.id === chatId) || null;
   }
 
-  addMessage(chatId, messageData) {
+  async addMessage(chatId, messageData) {
+    const newMsg = {
+      id: `msg_${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      ...messageData
+    };
+
+    if (isDbConnected()) {
+      let chat = await Chat.findOne({ id: chatId });
+      if (!chat) {
+        chat = new Chat({
+          id: chatId,
+          participants: [messageData.senderId],
+          messages: []
+        });
+      } else {
+        if (!chat.participants.includes(messageData.senderId) && messageData.senderId !== 'system') {
+          chat.participants.push(messageData.senderId);
+        }
+      }
+      chat.messages.push(newMsg);
+      await chat.save();
+      return newMsg;
+    }
+
     let chat = this.getChatById(chatId);
     if (!chat) {
       chat = {
@@ -420,13 +618,8 @@ class Store {
       this.data.chats.push(chat);
     }
 
-    const newMsg = {
-      id: `msg_${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      ...messageData
-    };
     chat.messages.push(newMsg);
-    this._save();
+    this._saveLocal();
     return newMsg;
   }
 }
