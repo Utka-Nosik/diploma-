@@ -3,84 +3,176 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Вход в систему — ArtEX</title>
-  <!-- Подключаем глобальные стили и стили авторизации -->
-    <link rel="stylesheet" href="/css/main.css">
-    <link rel="stylesheet" href="/css/login.css">
+  <title>Вход и регистрация — ArtEX</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/login.css">
+  <style>
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+    }
+    .auth-tab {
+      flex: 1;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .auth-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .auth-alert {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+    .auth-alert.error {
+      display: block;
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+    .auth-alert.success {
+      display: block;
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+  </style>
 </head>
 <body>
 
   <main class="login-layout">
-    <!-- Левая колонка с изображением (замените url картинки при необходимости) -->
     <section class="login-banner">
       <div class="login-banner-content">
         <h2>Art-EX</h2>
-        <p>Творческая плафторма.</p>
+        <p>Творческая платформа.</p>
       </div>
     </section>
 
-    <!-- Правая колонка с формой входа -->
     <section class="login-content">
       <div class="login-wrapper">
 
-        <!-- Логотип организации -->
-        <a href="#" class="login-logo">
-          <!-- Стилизованная иконка-логотип (в стиле AITU) -->
+        <a href="/index.html" class="login-logo">
           <div class="login-logo-text">
             <span class="login-logo-title">ArtEX</span>
             <span class="login-logo-sub">company</span>
           </div>
         </a>
 
-        <!-- Приветствие -->
         <div class="login-header">
-          <h1>С возвращением</h1>
-          <p>Зайти в свой профиль</p>
+          <h1 id="auth-title">С возвращением</h1>
+          <p id="auth-subtitle">Зайти в свой профиль</p>
         </div>
 
-        <!-- Форма -->
-        <form action="/login" method="POST">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" id="tab-login" onclick="switchMode('login')">Вход</button>
+          <button type="button" class="auth-tab" id="tab-register" onclick="switchMode('register')">Регистрация</button>
+        </div>
+
+        <div id="auth-alert" class="auth-alert"></div>
+
+        <!-- Форма входа -->
+        <form id="login-form">
           <div class="form-group">
-            <label for="username">Логин</label>
-            <input 
-              type="text" 
-              id="username" 
-              name="username" 
-              class="form-input" 
-              placeholder="Введите логин" 
+            <label for="login-identifier">Логин или Email</label>
+            <input
+              type="text"
+              id="login-identifier"
+              class="form-input"
+              placeholder="Введите логин или email"
               required
             >
           </div>
 
           <div class="form-group">
-            <label for="password">Пароль</label>
-            <input 
-              type="password" 
-              id="password" 
-              name="password" 
-              class="form-input" 
-              placeholder="Введите свой пароль" 
+            <label for="login-password">Пароль</label>
+            <input
+              type="password"
+              id="login-password"
+              class="form-input"
+              placeholder="Введите свой пароль"
               required
             >
           </div>
 
-          <div class="form-options">
-            <a href="../index.html" class="forgot-link">Забыли пароль?</a>
-          </div>
-
-          <button type="submit" class="btn btn-login">
+          <button type="submit" class="btn btn-login" id="login-submit">
             Вход
           </button>
         </form>
 
-        <!-- Разделитель -->
+        <!-- Форма регистрации -->
+        <form id="register-form" style="display: none;">
+          <div class="form-group">
+            <label for="reg-username">Имя пользователя (логин)</label>
+            <input
+              type="text"
+              id="reg-username"
+              class="form-input"
+              placeholder="Например, AigerimArt"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="reg-email">Email</label>
+            <input
+              type="email"
+              id="reg-email"
+              class="form-input"
+              placeholder="name@example.com"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="reg-role">Роль на платформе</label>
+            <select id="reg-role" class="form-input">
+              <option value="artist">Художник (принимаю заказы)</option>
+              <option value="client">Заказчик (ищу художника)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="reg-password">Пароль (минимум 6 символов)</label>
+            <input
+              type="password"
+              id="reg-password"
+              class="form-input"
+              placeholder="Придумайте надёжный пароль"
+              minlength="6"
+              required
+            >
+          </div>
+
+          <button type="submit" class="btn btn-login" id="register-submit">
+            Создать аккаунт
+          </button>
+        </form>
+
         <div class="divider">
           <span>или</span>
         </div>
 
+        <a href="/index.html" class="btn-sso">
+          Перейти в галерею (демо-просмотр)
+        </a>
+
       </div>
 
-      <!-- Нижний блок: язык и cookies -->
       <footer class="login-footer">
         <label>
           <select class="lang-select">
@@ -89,13 +181,85 @@
             <option value="en">English (en)</option>
           </select>
         </label>
-        <span>Уведомление о файлах cookie</span>
+        <span>Защищённая JWT-авторизация • ArtEX</span>
       </footer>
 
-      <!-- Круглая кнопка справки "?" в правом нижнем углу -->
-      <a href="#" class="help-btn" title="Помощь">?</a>
+      <a href="/index.html" class="help-btn" title="На главную">?</a>
     </section>
   </main>
 
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    const alertBox = document.getElementById('auth-alert');
+    const loginForm = document.getElementById('login-form');
+    const registerForm = document.getElementById('register-form');
+
+    function showAlert(message, type = 'error') {
+      alertBox.textContent = message;
+      alertBox.className = `auth-alert ${type}`;
+    }
+
+    function clearAlert() {
+      alertBox.textContent = '';
+      alertBox.className = 'auth-alert';
+    }
+
+    function switchMode(mode) {
+      clearAlert();
+      const isLogin = mode === 'login';
+      loginForm.style.display = isLogin ? 'block' : 'none';
+      registerForm.style.display = isLogin ? 'none' : 'block';
+      document.getElementById('tab-login').classList.toggle('active', isLogin);
+      document.getElementById('tab-register').classList.toggle('active', !isLogin);
+      document.getElementById('auth-title').textContent = isLogin ? 'С возвращением' : 'Создать аккаунт';
+      document.getElementById('auth-subtitle').textContent = isLogin
+        ? 'Зайти в свой профиль'
+        : 'Регистрация в системе ArtEX';
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const btn = document.getElementById('login-submit');
+      btn.disabled = true;
+
+      try {
+        const identifier = document.getElementById('login-identifier').value.trim();
+        const password = document.getElementById('login-password').value;
+        const res = await ArtEX_API.auth.login(identifier, password);
+        ArtEX_Auth.setCurrentUser(res.user, res.token);
+        showAlert('Вход выполнен! Перенаправление...', 'success');
+        setTimeout(() => { window.location.href = '/index.html'; }, 500);
+      } catch (err) {
+        showAlert(err.message || 'Ошибка входа');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const btn = document.getElementById('register-submit');
+      btn.disabled = true;
+
+      try {
+        const username = document.getElementById('reg-username').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const role = document.getElementById('reg-role').value;
+        const password = document.getElementById('reg-password').value;
+
+        const res = await ArtEX_API.auth.register({ username, email, role, password });
+        ArtEX_Auth.setCurrentUser(res.user, res.token);
+        showAlert('Аккаунт создан! Перенаправление...', 'success');
+        setTimeout(() => { window.location.href = '/index.html'; }, 500);
+      } catch (err) {
+        showAlert(err.message || 'Ошибка регистрации');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
 </body>
 </html>

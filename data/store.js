@@ -198,9 +198,22 @@ const INITIAL_DATA = {
   ]
 };
 
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 class Store {
   constructor() {
     this.data = this._loadLocal();
+  }
+
+  _sanitizeUser(user) {
+    if (!user) return null;
+    const clean = { ...user };
+    delete clean.password;
+    delete clean._id;
+    delete clean.__v;
+    return clean;
   }
 
   _loadLocal() {
@@ -231,14 +244,14 @@ class Store {
       const filter = {};
       if (query.role) filter.role = query.role.toLowerCase();
       if (query.search) {
-        const s = query.search;
+        const s = escapeRegex(query.search);
         filter.$or = [
           { username: { $regex: s, $options: 'i' } },
           { bio: { $regex: s, $options: 'i' } },
           { location: { $regex: s, $options: 'i' } }
         ];
       }
-      return await User.find(filter).select('-_id -__v').lean();
+      return await User.find(filter).select('-_id -__v -password').lean();
     }
 
     let result = this.data.users;
@@ -253,7 +266,7 @@ class Store {
         (u.location && u.location.toLowerCase().includes(s))
       );
     }
-    return result;
+    return result.map(u => this._sanitizeUser(u));
   }
 
   async getUserById(idOrUsername) {
@@ -263,25 +276,52 @@ class Store {
       return await User.findOne({
         $or: [
           { id: idOrUsername },
-          { username: { $regex: new RegExp(`^${idOrUsername}$`, 'i') } }
+          { username: { $regex: new RegExp(`^${escapeRegex(idOrUsername)}$`, 'i') } }
         ]
-      }).select('-_id -__v').lean();
+      }).select('-_id -__v -password').lean();
     }
 
-    return this.data.users.find(u =>
+    const found = this.data.users.find(u =>
       u.id === idOrUsername ||
       u.username.toLowerCase() === idOrUsername.toLowerCase()
-    ) || null;
+    );
+    return this._sanitizeUser(found);
   }
 
   async getUserByEmail(email) {
     if (!email) return null;
 
     if (isDbConnected()) {
-      return await User.findOne({ email: email.toLowerCase() }).select('-_id -__v').lean();
+      return await User.findOne({ email: email.toLowerCase() }).select('-_id -__v -password').lean();
     }
 
-    return this.data.users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
+    const found = this.data.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    return this._sanitizeUser(found);
+  }
+
+  /**
+   * Internal lookup for authentication only — includes hashed password.
+   */
+  async getUserForAuth(identifier) {
+    if (!identifier) return null;
+    const normalized = String(identifier).trim();
+
+    if (isDbConnected()) {
+      return await User.findOne({
+        $or: [
+          { id: normalized },
+          { email: normalized.toLowerCase() },
+          { username: { $regex: new RegExp(`^${escapeRegex(normalized)}$`, 'i') } }
+        ]
+      }).select('-_id -__v').lean();
+    }
+
+    const found = this.data.users.find(u =>
+      u.id === normalized ||
+      u.email.toLowerCase() === normalized.toLowerCase() ||
+      u.username.toLowerCase() === normalized.toLowerCase()
+    );
+    return found ? { ...found } : null;
   }
 
   async createUser(userData) {
@@ -290,20 +330,18 @@ class Store {
       id,
       joined: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       stats: { completedCommissions: 0, rating: 5.0, reviewsCount: 0, activeOrders: 0 },
-      ...userData
+      ...userData,
+      email: userData.email ? String(userData.email).trim().toLowerCase() : userData.email
     };
 
     if (isDbConnected()) {
       const created = await User.create(newUser);
-      const plain = created.toObject();
-      delete plain._id;
-      delete plain.__v;
-      return plain;
+      return this._sanitizeUser(created.toObject());
     }
 
     this.data.users.push(newUser);
     this._saveLocal();
-    return newUser;
+    return this._sanitizeUser(newUser);
   }
 
   async updateUser(id, updates) {
@@ -312,14 +350,14 @@ class Store {
         { id },
         { $set: updates },
         { new: true }
-      ).select('-_id -__v').lean();
+      ).select('-_id -__v -password').lean();
     }
 
     const index = this.data.users.findIndex(u => u.id === id);
     if (index === -1) return null;
     this.data.users[index] = { ...this.data.users[index], ...updates };
     this._saveLocal();
-    return this.data.users[index];
+    return this._sanitizeUser(this.data.users[index]);
   }
 
   // --- Artworks ---

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const store = require('../data/store');
+const { authenticateToken } = require('../middleware/auth');
 
 /**
  * GET /api/users
@@ -42,10 +43,14 @@ router.get('/:id', async (req, res, next) => {
 
 /**
  * PUT /api/users/:id
- * Update user profile
+ * Update user profile (requires authentication and ownership)
  */
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', authenticateToken, async (req, res, next) => {
   try {
+    if (req.user.id !== req.params.id && req.user.role !== 'moderator') {
+      return res.status(403).json({ error: 'Нет прав на редактирование чужого профиля' });
+    }
+
     const allowed = ['bio', 'location', 'avatar', 'commissionStatus', 'pricing'];
     const updates = {};
     for (const key of allowed) {

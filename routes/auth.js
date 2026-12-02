@@ -1,6 +1,10 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const router = express.Router();
 const store = require('../data/store');
+const { signToken, authenticateToken } = require('../middleware/auth');
+
+const BCRYPT_ROUNDS = 10;
 
 /**
  * POST /api/auth/register
@@ -9,32 +13,41 @@ const store = require('../data/store');
 router.post('/register', async (req, res, next) => {
   try {
     const { username, email, password, role = 'artist' } = req.body;
+    const cleanUsername = typeof username === 'string' ? username.trim() : '';
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    if (!username || !email) {
-      return res.status(400).json({ error: "Username and email are required" });
+    if (!cleanUsername || !cleanEmail || !password) {
+      return res.status(400).json({ error: 'Укажите логин, email и пароль' });
     }
 
-    const existingUser = await store.getUserById(username);
-    const existingEmail = await store.getUserByEmail(email);
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ error: 'Пароль должен содержать минимум 6 символов' });
+    }
+
+    const existingUser = await store.getUserById(cleanUsername);
+    const existingEmail = await store.getUserByEmail(cleanEmail);
 
     if (existingUser || existingEmail) {
-      return res.status(409).json({ error: "User with this username or email already exists" });
+      return res.status(409).json({ error: 'Пользователь с таким логином или email уже существует' });
     }
 
+    const safeRole = role === 'client' ? 'client' : 'artist';
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
     const newUser = await store.createUser({
-      username,
-      email,
-      password: password || undefined,
-      role,
-      avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80",
-      bio: role === 'artist' ? "Commission artist on ArtEX" : "Art enthusiast and commissioner",
-      location: "Kazakhstan",
-      commissionStatus: role === 'artist' ? "open" : undefined
+      username: cleanUsername,
+      email: cleanEmail,
+      password: passwordHash,
+      role: safeRole,
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
+      bio: safeRole === 'artist' ? 'Commission artist on ArtEX' : 'Art enthusiast and commissioner',
+      location: 'Kazakhstan',
+      commissionStatus: safeRole === 'artist' ? 'open' : undefined
     });
 
-    const token = `artex_token_${newUser.id}_${Date.now()}`;
+    const token = signToken(newUser);
     return res.status(201).json({
-      message: "Registration successful",
+      message: 'Регистрация прошла успешно',
       token,
       user: newUser
     });
@@ -49,22 +62,36 @@ router.post('/register', async (req, res, next) => {
  */
 router.post('/login', async (req, res, next) => {
   try {
-    const { identifier } = req.body; // username or email
+    const { identifier, password } = req.body;
+    const cleanIdentifier = typeof identifier === 'string' ? identifier.trim() : '';
 
-    if (!identifier) {
-      return res.status(400).json({ error: "Username or email is required" });
+    if (!cleanIdentifier || !password) {
+      return res.status(400).json({ error: 'Введите логин/email и пароль' });
     }
 
-    const user = (await store.getUserById(identifier)) || (await store.getUserByEmail(identifier));
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
+    const authUser = await store.getUserForAuth(cleanIdentifier);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Неверный логин/email или пароль' });
     }
 
-    const token = `artex_token_${user.id}_${Date.now()}`;
+    if (!authUser.password) {
+      return res.status(401).json({
+        error: 'Для этого демо-аккаунта пароль не задан. Зарегистрируйте новый аккаунт.'
+      });
+    }
+
+    const isPasswordValid = await bcrypt.compare(String(password), authUser.password);
+    if (!isPasswordValid) {
+      return res.status(401).json({ error: 'Неверный логин/email или пароль' });
+    }
+
+    const { password: _removed, ...safeUser } = authUser;
+    const token = signToken(safeUser);
+
     return res.json({
-      message: "Login successful",
+      message: 'Вход выполнен успешно',
       token,
-      user
+      user: safeUser
     });
   } catch (err) {
     next(err);
@@ -73,11 +100,14 @@ router.post('/login', async (req, res, next) => {
 
 /**
  * GET /api/auth/me
- * Helper to get default current session user for frontend testing
+ * Returns the currently authenticated user based on Bearer JWT.
  */
-router.get('/me', async (req, res, next) => {
+router.get('/me', authenticateToken, async (req, res, next) => {
   try {
-    const user = await store.getUserById('u_mikudasu');
+    const user = await store.getUserById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'Пользователь не найден' });
+    }
     return res.json(user);
   } catch (err) {
     next(err);

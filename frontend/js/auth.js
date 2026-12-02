@@ -2,12 +2,20 @@
  * ArtEX Auth Utilities
  */
 const Auth = {
+  getToken() {
+    return localStorage.getItem('artex_token');
+  },
+
+  isAuthenticated() {
+    return Boolean(this.getToken());
+  },
+
   getCurrentUser() {
     try {
       const raw = localStorage.getItem('artex_user');
-      return raw ? JSON.parse(raw) : { id: 'u_mikudasu', username: 'Mikudasu', role: 'artist' };
+      return raw ? JSON.parse(raw) : { id: 'u_mikudasu', username: 'Mikudasu', role: 'artist', isDemo: true };
     } catch (e) {
-      return { id: 'u_mikudasu', username: 'Mikudasu', role: 'artist' };
+      return { id: 'u_mikudasu', username: 'Mikudasu', role: 'artist', isDemo: true };
     }
   },
 
@@ -16,10 +24,26 @@ const Auth = {
     if (token) localStorage.setItem('artex_token', token);
   },
 
-  logout() {
+  async refreshMe() {
+    if (!this.isAuthenticated() || !window.ArtEX_API) return null;
+    try {
+      const user = await window.ArtEX_API.auth.getMe();
+      this.setCurrentUser(user);
+      return user;
+    } catch (err) {
+      this.clearSession();
+      return null;
+    }
+  },
+
+  clearSession() {
     localStorage.removeItem('artex_user');
     localStorage.removeItem('artex_token');
-    window.location.href = '/index.html';
+  },
+
+  logout() {
+    this.clearSession();
+    window.location.href = '/pages/login.html';
   }
 };
 

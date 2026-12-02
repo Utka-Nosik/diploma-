@@ -282,9 +282,25 @@
   </footer>
 
   <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
   <script>
     const urlParams = new URLSearchParams(window.location.search);
-    const userId = urlParams.get('id') || 'u_mikudasu';
+    const currentAuthUser = window.ArtEX_Auth ? ArtEX_Auth.getCurrentUser() : { id: 'u_mikudasu' };
+    const userId = urlParams.get('id') || currentAuthUser.id || 'u_mikudasu';
+
+    (function syncProfileHeader() {
+      const navUsername = document.getElementById('nav-username');
+      if (!navUsername || !window.ArtEX_Auth) return;
+      if (ArtEX_Auth.isAuthenticated()) {
+        navUsername.textContent = `${currentAuthUser.username} · Выйти`;
+        navUsername.closest('a').addEventListener('click', (e) => {
+          e.preventDefault();
+          ArtEX_Auth.logout();
+        });
+      } else {
+        navUsername.textContent = 'Войти';
+      }
+    })();
 
     async function loadProfile() {
       try {
