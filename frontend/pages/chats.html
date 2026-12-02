@@ -308,7 +308,7 @@
       </nav>
       <div class="user-pill">
         <span class="user-dot"></span>
-        <span>Mikudasu (Artist)</span>
+        <span id="nav-user">Mikudasu (Artist)</span>
       </div>
     </div>
   </header>
@@ -432,7 +432,14 @@
   </footer>
 
   <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
   <script>
+    const activeUser = window.ArtEX_Auth
+      ? ArtEX_Auth.getCurrentUser()
+      : { id: 'u_mikudasu', username: 'Mikudasu', role: 'artist', isDemo: true };
+    if (window.ArtEX_Auth) {
+      ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
+    }
     let commissions = [];
     let currentCommission = null;
     let currentChat = null;
@@ -522,7 +529,7 @@
         if (m.senderId === 'system') {
           return `<div class="msg msg-system">${m.text}</div>`;
         }
-        const isMe = m.senderId === 'u_mikudasu';
+        const isMe = m.senderId === activeUser.id;
         return `
           <div class="msg ${isMe ? 'msg-artist' : 'msg-client'}">
             <span class="msg-author">${m.senderName}</span>
@@ -542,8 +549,8 @@
       const chatId = `chat_${currentCommission.id}`;
       try {
         await ArtEX_API.chats.sendMessage(chatId, {
-          senderId: 'u_mikudasu',
-          senderName: 'Mikudasu',
+          senderId: activeUser.id,
+          senderName: activeUser.username,
           text
         });
         input.value = '';
@@ -613,7 +620,7 @@
         const newOrder = await ArtEX_API.commissions.create({
           title,
           artistId,
-          clientId: 'u_bakdaulet',
+          clientId: !activeUser.isDemo ? activeUser.id : 'u_bakdaulet',
           price: Number(price),
           deadline
         });

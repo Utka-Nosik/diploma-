@@ -96,7 +96,7 @@
       </nav>
       <div class="user-pill">
         <span class="user-dot"></span>
-        <span>Mikudasu (Artist)</span>
+        <span id="nav-user">Mikudasu (Artist)</span>
       </div>
     </div>
   </header>
@@ -134,7 +134,11 @@
   </footer>
 
   <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
   <script>
+    if (window.ArtEX_Auth) {
+      ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
+    }
     let allUsers = [];
     let selectedRole = '';
 

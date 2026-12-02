@@ -3,9 +3,9 @@
  * Clean, promise-based wrapper around backend REST endpoints.
  */
 
-const API_BASE_URL = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
-  ? `${window.location.origin}/api`
-  : 'http://localhost:3000/api';
+const API_BASE_URL = window.location.protocol === 'file:'
+  ? 'http://localhost:3000/api'
+  : `${window.location.origin}/api`;
 
 const api = {
   // --- Generic Request Helper ---

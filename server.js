@@ -89,16 +89,17 @@ if (require.main === module) {
     await connectDB();
 
     app.listen(PORT, () => {
+      const baseUrl = process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
       console.log(`===============================================`);
       console.log(`🚀 ArtEX Backend Server is running!`);
-      console.log(`📡 URL: http://localhost:${PORT}`);
-      console.log(`🎨 Frontend served at: http://localhost:${PORT}/index.html`);
-      console.log(`🔍 Health check: http://localhost:${PORT}/api/health`);
+      console.log(`📡 URL: ${baseUrl}`);
+      console.log(`🎨 Frontend served at: ${baseUrl}/index.html`);
+      console.log(`🔍 Health check: ${baseUrl}/api/health`);
       console.log(`💾 Database Mode: ${isDbConnected() ? 'MongoDB Atlas (Cloud)' : 'Local fallback (data/db.json)'}`);
-      console.log(`👥 Users API: http://localhost:${PORT}/api/users`);
-      console.log(`🖼️ Artworks API: http://localhost:${PORT}/api/artworks`);
-      console.log(`🛡️ Commissions API: http://localhost:${PORT}/api/commissions`);
-      console.log(`💬 Chats API: http://localhost:${PORT}/api/chats`);
+      console.log(`👥 Users API: ${baseUrl}/api/users`);
+      console.log(`🖼️ Artworks API: ${baseUrl}/api/artworks`);
+      console.log(`🛡️ Commissions API: ${baseUrl}/api/commissions`);
+      console.log(`💬 Chats API: ${baseUrl}/api/chats`);
       console.log(`===============================================`);
     });
   })();

@@ -51,6 +51,7 @@ The current project is a working prototype with a gallery, artist directory and 
 
 ### Project links
 
+- **Live deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)
 - **YouTrack project:** [YouTrack](https://artex.youtrack.cloud/projects/AWS)
 - **Project documentation:** [Documentation](https://docs.google.com/document/d/1T23-jNKXgyj6EZ1w5x4RADl2IdUHlHtGefdcC9VqiD8/edit?usp=sharing)
 
