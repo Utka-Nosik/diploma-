@@ -2,10 +2,11 @@
 
 > **Course Learning Outcomes:** CLO1 (Project Planning & Chartering) & CLO3 (Collaboration, Tooling & Execution Governance)  
 > **Selected Competition Track:** **Track B — Engineering Governance & Zero-Defect Challenge**  
+> **Capstone Defense Mode:** **Solo Defense — Backend, Escrow Architecture, Persistence & Delivery Governance** (`Abdikul Bakdaulet`)  
 > **Repository:** [Utka-Nosik/diploma-](https://github.com/Utka-Nosik/diploma-)  
 > **Live Deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)  
 > **Task Board (YouTrack):** [ArtEX YouTrack Board (AWS)](https://artex.youtrack.cloud/projects/AWS)  
-> **Charter Version:** 1.0 (Baseline Date: `2026-12-15`)
+> **Charter Version:** 1.1 (Baseline Date: `2026-12-15`)
 
 ---
 
@@ -26,8 +27,8 @@ Independent artists and their clients currently rely on fragmented general-purpo
 | Stakeholder | Role / Interest | Influence | Engagement Strategy |
 | :--- | :--- | :--- | :--- |
 | **Botagoz Mirzagalikova** (Supervisor / Instructor / Product Owner) | Evaluates alignment with CLO1/CLO3, academic rigor, MVP scope quality, governance discipline, and sprint progress | **High** | Weekly sprint demos, PR/artifact reviews, and formal sign-off on Charter, MVP, and Defense package |
-| **Abdikul Bakdaulet** (`Utka-Nosik` / Backend Lead & Repo Maintainer) | Designs and maintains Express REST API, JWT/bcrypt authentication, MongoDB Atlas + JSON hybrid store, escrow state machine, CI/CD, and branch protection | **High** | Daily team syncs; owns backend tickets, code reviews, and release/governance hygiene |
-| **Abrayev Daniyal** (`PrimaryKey` / Frontend Lead & QA Owner) | Designs and maintains responsive UI pages (Gallery, Artists, Profile, Chats, Login), client-side UX flows, visual QA, and user-facing documentation | **High** | Daily team syncs; owns frontend tickets, usability walkthroughs, PR reviews, and QA sign-off |
+| **Abdikul Bakdaulet** (`Utka-Nosik` / Solo Defender — Backend & Governance Lead) | Owns and defends the Express REST API, JWT/bcrypt authentication, MongoDB Atlas + JSON hybrid store, escrow validator state machine, automated QA test suite, CI/CD, and CLO1/CLO3 governance package | **High** | Primary author and solo defender for this Capstone section; maintains repo hygiene, CI checks, and milestone demos |
+| **Abrayev Daniyal** (`PrimaryKey` / Cross-Group Frontend Collaborator) | Contributes frontend UI/UX pages and visual assets in the shared ArtEX repository; enrolled in a separate Capstone group and defends his Frontend scope independently | **Medium** | Asynchronous API-contract coordination via shared repository and YouTrack board |
 | **Commission Artists** (Target End Users) | Need a focused portfolio showcase, clear commission pricing/status controls, and protection against unpaid work or unclear briefs | **Medium** | Usability walkthroughs of portfolio upload, profile setup, and commission delivery flows |
 | **Clients & Art Enthusiasts** (Target End Users) | Need an intuitive way to discover/filter artists, place structured commission orders, track progress, and verify deliverables before funds release | **Medium** | Usability walkthroughs of gallery filtering, ordering, escrow status transitions, and chat |
 

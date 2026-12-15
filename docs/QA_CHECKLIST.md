@@ -47,8 +47,8 @@ All 4 defects were resolved and verified with **5/5 passing tests (0 failures)**
 
 ## 4. Manual UI & Governance Walkthrough Checklist (Before Defense)
 
-- [ ] **GitHub Branch Protection:** `main` requires Pull Requests, 1 review, and passing `CI / mvp-tests` check.
-- [ ] **Pull Request Traceability:** Initiation PR merged via GitHub PR UI with completed `.github/pull_request_template.md` (zero direct pushes to `main` post-`090fe3b`).
+- [ ] **GitHub Branch Protection:** `main` requires Pull Requests and passing `CI / mvp-tests` status check (Solo Defense mode; zero direct pushes to `main` post-`090fe3b`).
+- [ ] **Pull Request Traceability:** Initiation PR merged via GitHub PR UI with completed `.github/pull_request_template.md` and green GitHub Actions CI run.
 - [ ] **Task Board Sync:** YouTrack board (`https://artex.youtrack.cloud/projects/AWS`) reflects columns `Charter & Setup`, `To Do (MVP)`, `In Progress` (WIP 1–2), `Review / QA`, `Done` with tickets `AWS-01`–`AWS-12`.
 - [ ] **Live Deployment Check:** Open [https://diploma-art.onrender.com](https://diploma-art.onrender.com) and verify:
   - Gallery loads and search/category filters work.

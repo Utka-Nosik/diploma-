@@ -45,13 +45,13 @@ diploma-/
 └── server.js                           # Express server entrypoint
 ```
 
-### 1.2 Branching, Commit & Pull Request Rules (Track B)
+### 1.2 Branching, Commit & Pull Request Rules (Track B — Solo Defense Adapted)
 1. **Protected `main` Branch:**
    - **Zero direct pushes to `main`** after baseline commit `090fe3b`.
    - GitHub Branch Protection settings configured on `main`:
      - Require a Pull Request before merging.
-     - Require at least **1 approving review** from a teammate (`CODEOWNERS`).
      - Require status checks to pass before merging (`CI / mvp-tests`).
+     - Require completed `.github/pull_request_template.md` self-audit checklist (and peer review whenever syncing cross-group frontend changes; optional during solo backend defense so solo delivery is never deadlocked).
      - Block force pushes and branch deletion.
 2. **Feature Branch Naming Convention:**
    - `feat/<short-name>` — new MVP feature (e.g., `feat/clo1-clo3-project-initiation`)
@@ -94,17 +94,17 @@ Configured consistently across the **ArtEX YouTrack Board (`AWS`)** and mirrored
 | Ticket ID | Title | Column | Assignee | Priority | CLO Tag | MVP Ref | Acceptance Criteria & Commit/PR Traceability |
 | :--- | :--- | :--- | :--- | :-: | :-: | :-: | :--- |
 | **AWS-01** | Draft Project Charter (5 mandatory sections + Track B selection) | Review / QA | Bakdaulet | P1 | CLO1 | MVP-7 | `docs/CHARTER.md` covers Problem, Stakeholders, Objectives, Scope, Measurable Success Criteria; merged via PR |
-| **AWS-02** | Define Agreed MVP (MoSCoW table, DoD, v2 deferral rationale) | Review / QA | Daniyal | P1 | CLO1 | MVP-7 | `docs/MVP.md` lists `MVP-1`..`MVP-9` with concrete DoD and scope freeze policy |
+| **AWS-02** | Define Agreed MVP (MoSCoW table, DoD, v2 deferral rationale) | Review / QA | Bakdaulet | P1 | CLO1 | MVP-7 | `docs/MVP.md` lists `MVP-1`..`MVP-9` with concrete DoD and scope freeze policy |
 | **AWS-03** | Capture Prior-Work Snapshot anchored to baseline commit `090fe3b` | Review / QA | Bakdaulet | P1 | CLO3 | MVP-7 | `docs/PRIOR_WORK.md` logs exact SHA `090fe3b67c9a35d5a982259ac2148c5467d610c4`, prior assets, gaps, and risks |
 | **AWS-04** | Configure Repo Governance Templates, CODEOWNERS & GitHub Actions CI | Review / QA | Bakdaulet | P1 | CLO3 | MVP-7 | `.github/pull_request_template.md`, `ISSUE_TEMPLATE/*`, `CODEOWNERS`, `workflows/ci.yml` active and passing |
-| **AWS-05** | Define Individual Responsibilities (RACI Matrix & Handoff Protocol) | Review / QA | Daniyal | P1 | CLO3 | MVP-7 | `docs/RESPONSIBILITIES.md` assigns every artifact and documents backup handoff steps |
-| **AWS-06** | Implement Secure Auth (`bcryptjs` + JWT + Login/Register UI) | Done | Bakdaulet | P1 | CLO3 | MVP-1 | Verified in baseline commits `0e90ad3`, `63c4899`, `090fe3b` + automated auth tests |
-| **AWS-07** | Implement Artwork Gallery, Upload, Search/Filter & Likes API + UI | Done | Daniyal / Bakdaulet | P1 | CLO3 | MVP-2 | Verified in baseline commits `1ecb93f`, `b32f610` + automated artwork tests |
-| **AWS-08** | Implement Artist Directory & Ownership-Protected Profile Editing | Done | Bakdaulet / Daniyal | P1 | CLO3 | MVP-3 | Verified in `routes/users.js` (`403` on non-owner) + automated profile tests |
+| **AWS-05** | Define Individual Responsibilities (Solo Scope, RACI & Handoff Protocol) | Review / QA | Bakdaulet | P1 | CLO3 | MVP-7 | `docs/RESPONSIBILITIES.md` separates solo backend/governance scope from cross-group frontend |
+| **AWS-06** | Implement Secure Auth (`bcryptjs` + JWT + Login/Register API) | Done | Bakdaulet | P1 | CLO3 | MVP-1 | Verified in baseline commits `63c4899`, `090fe3b` + automated auth tests |
+| **AWS-07** | Implement Artwork Gallery, Upload, Search/Filter & Likes API | Done | Bakdaulet (API) / Daniyal (UI, cross-group) | P1 | CLO3 | MVP-2 | Verified in baseline commits `1ecb93f`, `b32f610` + automated artwork tests |
+| **AWS-08** | Implement Artist Directory & Ownership-Protected Profile API | Done | Bakdaulet | P1 | CLO3 | MVP-3 | Verified in `routes/users.js` (`403` on non-owner) + automated profile tests |
 | **AWS-09** | Implement Escrow Commission Lifecycle & Validator Audit Messages | Done | Bakdaulet | P1 | CLO1, CLO3 | MVP-4, MVP-5 | Verified in `routes/commissions.js` & `routes/chats.js` + automated lifecycle tests |
-| **AWS-10** | Build Automated MVP API Verification Suite (`tests/mvp.test.js`) | Review / QA | Bakdaulet | P1 | CLO3 | MVP-7 | `npm test` runs cleanly with 0 failures and restores `data/db.json`; wired into CI |
-| **AWS-11** | Synchronize `README.md` with Current Architecture & CLO1/CLO3 Docs | Review / QA | Daniyal | P1 | CLO1, CLO3 | MVP-7 | Outdated "mocked auth" notes replaced; full docs index & `npm test` instructions added |
-| **AWS-12** | Complete Track B QA Audit, Enable `main` Protection & Defense Prep | To Do (MVP) | Both | P1 | CLO1, CLO3 | MVP-7 | Branch protection enabled on GitHub, PR reviewed & merged, live Render demo verified |
+| **AWS-10** | Build Automated MVP API Verification Suite & Fix Fallback Async Bugs | Review / QA | Bakdaulet | P1 | CLO3 | MVP-7 | `npm test` passes 5/5 (0 failures); fixed 4 missing `await` defects in `data/store.js` |
+| **AWS-11** | Synchronize `README.md` & Compile Moodle Capstone Report (`docs/REPORT.md`) | Review / QA | Bakdaulet | P1 | CLO1, CLO3 | MVP-7 | Outdated "mocked auth" notes replaced; unified CLO1/CLO3 report generated |
+| **AWS-12** | Complete Track B QA Audit, Enable `main` Protection & Solo Defense Prep | To Do (MVP) | Bakdaulet | P1 | CLO1, CLO3 | MVP-7 | Branch protection enabled on GitHub, PR merged via green CI, live demo verified |
 
 ---
 

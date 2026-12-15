@@ -18,7 +18,8 @@ All required project initiation, MVP, baseline, governance, and accountability a
 | **3. Prior-Work Snapshot** | [docs/PRIOR_WORK.md](./docs/PRIOR_WORK.md) | CLO3 | Immutable baseline captured at commit `090fe3b67c9a35d5a982259ac2148c5467d610c4`, prior assets, baseline gaps, and kickoff risks |
 | **4. Repo & Task Board Setup** | [docs/WORKSPACE_SETUP.md](./docs/WORKSPACE_SETUP.md) | CLO3 | Directory layout, branch protection & PR rules, CI pipeline, YouTrack/GitHub board columns, WIP limits, and populated backlog (`AWS-01`–`AWS-12`) |
 | **5. Individual Responsibilities** | [docs/RESPONSIBILITIES.md](./docs/RESPONSIBILITIES.md) | CLO3 | Role ownership table, RACI governance matrix, verifiable contribution evidence, and unavailability handoff protocol |
-| **6. QA & Pre-Submission Audit** | [docs/QA_CHECKLIST.md](./docs/QA_CHECKLIST.md) | CLO1, CLO3 | Automated `npm test` coverage matrix, manual UI checklist, and assignment self-check audit |
+| **6. QA & Pre-Submission Audit** | [docs/QA_CHECKLIST.md](./docs/QA_CHECKLIST.md) | CLO1, CLO3 | Automated `npm test` coverage matrix, defects caught & fixed, and assignment self-check audit |
+| **7. Unified Capstone Report** | [docs/REPORT.md](./docs/REPORT.md) | CLO1, CLO3 | Complete consolidated submission report for Moodle & solo Capstone defense |
 
 ---
 
