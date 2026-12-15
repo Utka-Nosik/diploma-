@@ -1,131 +1,138 @@
-# Design and Development of a Full-Stack Web Application for Safe Artist–Client Commission Exchange
+# ArtEX — Safe Artist–Client Commission Exchange
 
-The project is a comfortable platform that offers everything a person needs to start a journey as a commission artist. Artists can present their work and get inspired by others (or inspire them), promote themselves, and take commissions in one place. A mediating layer between artist and client guarantees that the commission process is carried out fairly and with integrity.
+A full-stack web platform designed to give independent artists and art clients a single, transparent workspace for portfolio discovery, custom artwork commissions, commission-linked chat, and escrow-style transaction validation.
 
+> **Course Learning Outcomes:** CLO1 (Project Planning & Chartering) & CLO3 (Collaboration, Tooling & Execution Governance)  
+> **Competition Track:** **Track B — Engineering Governance & Zero-Defect Challenge**
 
-## Project overview
+---
 
-### Problem statement
+## Project Initiation & Governance Package (CLO1 & CLO3)
 
-Three connected problems were identified. At this stage they are working hypotheses; Section 2 describes how each is going to be verified.
-Artists.
-Artists struggle to market themselves effectively on ordinary social media, where their audience consists mostly of non-artists. Taking the first step into commission work is risky: newcomers may be scammed (non-payment, chargebacks, fake commission requests) or have their work plagiarised.
-Supporters of artists.
-People who follow their favourite creators find it hard to see all their works in one place, because creators’ output is scattered across the internet and artists often migrate between social media platforms.
-Both sides.
-Artists and clients both need confidence that a commission will be completed fairly and with integrity. Today, in most cases, no neutral party exists to guarantee this - the project aims to become that party.
+All required project initiation, MVP, baseline, governance, and accountability artifacts are versioned in `docs/`:
 
+| Deliverable | Document | CLO Focus | Summary |
+| :--- | :--- | :-: | :--- |
+| **1. Project Charter** | [docs/CHARTER.md](./docs/CHARTER.md) | CLO1 | Problem statement, stakeholders, academic & product objectives, In/Out-of-Scope boundaries, measurable success criteria |
+| **2. Agreed MVP** | [docs/MVP.md](./docs/MVP.md) | CLO1 | MoSCoW-prioritized MVP (`MVP-1`–`MVP-9`), concrete Definition of Done, and rationale for deferring v2 features |
+| **3. Prior-Work Snapshot** | [docs/PRIOR_WORK.md](./docs/PRIOR_WORK.md) | CLO3 | Immutable baseline captured at commit `090fe3b67c9a35d5a982259ac2148c5467d610c4`, prior assets, baseline gaps, and kickoff risks |
+| **4. Repo & Task Board Setup** | [docs/WORKSPACE_SETUP.md](./docs/WORKSPACE_SETUP.md) | CLO3 | Directory layout, branch protection & PR rules, CI pipeline, YouTrack/GitHub board columns, WIP limits, and populated backlog (`AWS-01`–`AWS-12`) |
+| **5. Individual Responsibilities** | [docs/RESPONSIBILITIES.md](./docs/RESPONSIBILITIES.md) | CLO3 | Role ownership table, RACI governance matrix, verifiable contribution evidence, and unavailability handoff protocol |
+| **6. QA & Pre-Submission Audit** | [docs/QA_CHECKLIST.md](./docs/QA_CHECKLIST.md) | CLO1, CLO3 | Automated `npm test` coverage matrix, defects caught & fixed, and assignment self-check audit |
+| **7. Unified Capstone Report** | [docs/REPORT.md](./docs/REPORT.md) | CLO1, CLO3 | Complete consolidated submission report for Moodle & solo Capstone defense |
 
-### Target users
+---
 
-- **Artists** who want to showcase a portfolio and receive commission requests.
-- **Clients and art enthusiasts** who want to discover artists and commission artwork.
+## Project Overview
 
-### Expected outcomes
+### Problem Statement
+- **Artists:** Struggle to reach commission-ready buyers on general social media and face payment scams, fraudulent chargebacks, vague briefs, and plagiarism.
+- **Clients & Supporters:** Find it difficult to discover artists and track portfolios across fragmented platforms.
+- **Both Sides:** Lack a neutral mediating layer that enforces transparent commission stages and maintains an auditable record of deliverables and agreements.
 
-- Make it easier to browse artwork and find artists.
-- Provide artist profiles and portfolio information in one place.
-- Demonstrate a commission workflow with status updates and related chat.
+### Target Users
+- **Artists** showcasing portfolios, setting commission pricing/availability, and delivering custom artwork safely.
+- **Clients & Art Enthusiasts** discovering creators, initiating escrow-validated commissions, and communicating directly in platform chats.
 
-### Scope and development status
+### Current Scope & Implementation Status
+ArtEX MVP v1 provides a working full-stack application with:
+- Real **bcrypt + JWT authentication** (registration, login, `/api/auth/me`, ownership-enforced profile editing).
+- **Artwork gallery & artist directory** with search, category/tag filtering, artwork publishing, and likes.
+- **Escrow-validated commission lifecycle** (`requested -> accepted -> payment_held -> in_progress -> delivered -> completed | disputed`) with deliverable preview uploads and automated `ArtEX Validator` audit messages.
+- **Commission-linked chats** automatically created per order.
+- **Hybrid persistence:** Connects to **MongoDB Atlas (Mongoose)** when `MONGODB_URI` is configured and falls back seamlessly to local `data/db.json` for offline development and automated testing.
 
-The current project is a working prototype with a gallery, artist directory and profiles, commission flows, chats, and a JSON-backed API. Authentication is mocked; payment and escrow are demonstrations only and do not process real transactions. Production-ready authentication, payments, and persistent production infrastructure are outside the current prototype scope.
+> **Scope note:** Real card payment acquiring (Stripe/Kaspi), WebSocket/email notifications, cloud raw-file storage, and native mobile apps are explicitly **Out-of-Scope for v1** (see [docs/MVP.md](./docs/MVP.md)).
 
 ### Technologies
-
-- **Backend:** Node.js, Express
-- **Frontend:** HTML, CSS, and browser-side JavaScript
-- **Data:** JSON-backed local data store
-- **Other:** npm, CORS middleware
+- **Backend:** Node.js, Express 5, `bcryptjs`, `jsonwebtoken`, `dotenv`, `cors`
+- **Database:** MongoDB Atlas (Mongoose) with local JSON fallback (`data/db.json`)
+- **Frontend:** Responsive HTML5, CSS3, and vanilla browser JavaScript
+- **Testing & CI:** Node.js built-in test runner (`node --test`), GitHub Actions (`.github/workflows/ci.yml`)
 
 ### Team
 
-
-| Team Members| Responsobilities |
-| --- | --- |
-| Abrayev Daniyal | Frontend Dev |
-| Abdikul Bakdaulet | Backend Dev |
-
+| Team Member | GitHub | Responsibilities |
+| :--- | :--- | :--- |
+| **Abdikul Bakdaulet** (`SE-2418`) | `@Utka-Nosik` (`Bako`) | Team Lead, Backend API, Auth, Hybrid DB, Escrow Logic, Repo Governance & CI |
+| **Abrayev Daniyal** | `@PrimaryKey` | Frontend UI/UX, Multi-Page Client Integration, MVP Verification & QA |
 
 **Supervisor:** Botagoz Mirzagalikova
 
-### Project links
+### Project Links
+- **Live Deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)
+- **YouTrack Task Board:** [ArtEX YouTrack (`AWS`)](https://artex.youtrack.cloud/projects/AWS)
+- **Project Documentation:** [Google Docs Specification](https://docs.google.com/document/d/1T23-jNKXgyj6EZ1w5x4RADl2IdUHlHtGefdcC9VqiD8/edit?usp=sharing)
 
-- **Live deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)
-- **YouTrack project:** [YouTrack](https://artex.youtrack.cloud/projects/AWS)
-- **Project documentation:** [Documentation](https://docs.google.com/document/d/1T23-jNKXgyj6EZ1w5x4RADl2IdUHlHtGefdcC9VqiD8/edit?usp=sharing)
+---
 
 ## Screenshots
 
-![ArtEX gallery screenshot placeholder](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_1_2026-10-23_16-46-45.jpg?raw=true)
-![ArtEX gallery screenshot placeholder](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_2_2026-10-23_16-46-45.jpg?raw=true)
-![ArtEX gallery screenshot placeholder](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_3_2026-10-23_16-46-45.jpg?raw=true)
-![ArtEX gallery screenshot placeholder](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_4_2026-10-23_16-46-45.jpg?raw=true)
-![ArtEX gallery screenshot placeholder](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_5_2026-10-23_16-46-45.jpg?raw=true)
+![ArtEX gallery view](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_1_2026-10-23_16-46-45.jpg?raw=true)
+![ArtEX artists view](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_2_2026-10-23_16-46-45.jpg?raw=true)
+![ArtEX profile view](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_3_2026-10-23_16-46-45.jpg?raw=true)
+![ArtEX commissions and chat view](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_4_2026-10-23_16-46-45.jpg?raw=true)
+![ArtEX login view](https://github.com/Utka-Nosik/diploma-/blob/main/frontend/assets/preview/photo_5_2026-10-23_16-46-45.jpg?raw=true)
 
+---
 
-## Getting started
+## Getting Started
 
 ### Requirements
+- Node.js 20+
+- npm 10+
 
-- Node.js
-- npm
-
-### Run locally
-
-1. Install the dependencies:
-
+### Run Locally
+1. Install dependencies:
    ```bash
    npm install
    ```
-
-2. Start the server:
-
+2. *(Optional)* Configure environment variables by copying `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+   If `MONGODB_URI` is left empty, the server automatically uses the seeded local store (`data/db.json`).
+3. Start the server:
    ```bash
    npm start
    ```
+4. Open [http://localhost:3000](http://localhost:3000) in your browser (`http://localhost:3000/pages/login.html` to register or sign in).
 
-3. Open [http://localhost:3000](http://localhost:3000) in your browser. The gallery is also available at [http://localhost:3000/index.html](http://localhost:3000/index.html).
+### Run Automated Verification Tests
+```bash
+npm test
+```
+Runs the end-to-end MVP API suite ([tests/mvp.test.js](./tests/mvp.test.js)) covering `/api/health`, bcrypt/JWT auth, profile ownership protection, artwork CRUD/filter/like, the full escrow commission lifecycle, and commission-linked chat audit logs — automatically restoring `data/db.json` after execution.
 
-The server uses port `3000` by default. Set the `PORT` environment variable to use another port.
+---
 
-## Demo access notice
+## API Overview
 
-> **To enter the demo account, open the [login page](http://localhost:3000/pages/login.html) and press “Forgot password?”** Authentication is currently a mock service; the link returns you to the app. There is no real password reset, password verification, or email delivery, so you do not need real credentials.
+| Area | Base Path | Key Endpoints |
+| :--- | :--- | :--- |
+| Health Check | `/api/health` | `GET /api/health` — Server status & active database mode |
+| Authentication | `/api/auth` | `POST /register`, `POST /login`, `GET /me` (Bearer JWT) |
+| Users & Profiles | `/api/users` | `GET /`, `GET /:id`, `PUT /:id` (owner-authenticated) |
+| Artworks | `/api/artworks` | `GET /` (filters), `GET /:id`, `POST /`, `POST /:id/like` |
+| Commissions (Escrow) | `/api/commissions` | `GET /`, `POST /`, `PATCH /:id/status`, `POST /:id/deliver` |
+| Chats | `/api/chats` | `GET /`, `GET /:id`, `POST /:id/messages` |
 
-## Features
+---
 
-- Browse artwork and artist profiles.
-- Search and filter artists and artwork.
-- View and update profile information.
-- Create commission requests and follow their status.
-- View commission-related chats and send messages.
-- Use a JSON-backed sample data store for local development.
-
-## API overview
-
-The API is served from the same origin as the frontend:
-
-| Area | Base path | Examples |
-| --- | --- | --- |
-| Health check | `/api/health` | Check whether the server is running |
-| Authentication | `/api/auth` | Register, mock login, and current demo user |
-| Users | `/api/users` | List, search, view, and update profiles |
-| Artworks | `/api/artworks` | List, filter, create, and like artworks |
-| Commissions | `/api/commissions` | Create and update commission orders, submit deliveries |
-| Chats | `/api/chats` | List chats, view a thread, and send messages |
-
-## Project structure
+## Project Structure
 
 ```text
 .
-├── data/          # Sample JSON data and data-store logic
-├── frontend/      # Static pages, styles, and browser scripts
-├── routes/        # Express API route handlers
+├── .github/        # PR & Issue templates, CODEOWNERS, GitHub Actions CI
+├── config/         # MongoDB Atlas connection logic
+├── data/           # Seeded JSON store and hybrid repository layer
+├── docs/           # CLO1 & CLO3 Charter, MVP, Prior-Work, Workspace, RACI, QA
+├── frontend/       # Static HTML pages, CSS, client JS, and screenshots
+├── middleware/     # JWT Bearer authentication middleware
+├── models/         # Mongoose schemas (User, Artwork, Commission, Chat)
+├── routes/         # Modular Express API routers
+├── tests/          # Automated MVP API verification suite (`npm test`)
+├── .env.example    # Environment configuration template
 ├── package.json
-└── server.js       # Express server and static frontend hosting
+└── server.js       # Express entrypoint and static frontend host
 ```
-
-## Development note
-
-This is a prototype, not a production service. Authentication, payment, and escrow behavior are mocked; do not use real credentials or rely on it to process payments.

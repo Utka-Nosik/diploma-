@@ -1,0 +1,18 @@
+# ArtEX Code Ownership (Track B Peer Review Routing)
+# Default repository & backend owner
+* @Utka-Nosik
+
+# Backend, Auth, Models & CI Governance
+/server.js @Utka-Nosik
+/config/ @Utka-Nosik
+/middleware/ @Utka-Nosik
+/models/ @Utka-Nosik
+/routes/ @Utka-Nosik
+/data/ @Utka-Nosik
+/tests/ @Utka-Nosik
+/.github/ @Utka-Nosik
+
+# Charter, MVP, Governance & Frontend
+/docs/ @Utka-Nosik
+/frontend/ @Utka-Nosik
+/README.md @Utka-Nosik

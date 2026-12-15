@@ -433,7 +433,7 @@ class Store {
       ).select('-_id -__v').lean();
     }
 
-    const art = this.getArtworkById(id);
+    const art = await this.getArtworkById(id);
     if (!art) return null;
     art.likesCount = (art.likesCount || 0) + 1;
     this._saveLocal();
@@ -540,7 +540,7 @@ class Store {
       return plain;
     }
 
-    const commission = this.getCommissionById(id);
+    const commission = await this.getCommissionById(id);
     if (!commission) return null;
 
     commission.status = newStatus;
@@ -590,7 +590,7 @@ class Store {
       return plain;
     }
 
-    const commission = this.getCommissionById(id);
+    const commission = await this.getCommissionById(id);
     if (!commission) return null;
     commission.delivery = {
       ...deliveryData,
@@ -646,7 +646,7 @@ class Store {
       return newMsg;
     }
 
-    let chat = this.getChatById(chatId);
+    let chat = await this.getChatById(chatId);
     if (!chat) {
       chat = {
         id: chatId,
@@ -654,6 +654,8 @@ class Store {
         messages: []
       };
       this.data.chats.push(chat);
+    } else if (!chat.participants.includes(messageData.senderId) && messageData.senderId !== 'system') {
+      chat.participants.push(messageData.senderId);
     }
 
     chat.messages.push(newMsg);
