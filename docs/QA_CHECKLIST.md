@@ -49,7 +49,7 @@ All 4 defects were resolved and verified with **5/5 passing tests (0 failures)**
 
 - [ ] **GitHub Branch Protection:** `main` requires Pull Requests and passing `CI / mvp-tests` status check (Solo Defense mode; zero direct pushes to `main` post-`090fe3b`).
 - [ ] **Pull Request Traceability:** Initiation PR merged via GitHub PR UI with completed `.github/pull_request_template.md` and green GitHub Actions CI run.
-- [x] **Task Board Sync:** Public GitHub Projects board ([ArtEX Capstone (CLO1 & CLO3)](https://github.com/users/Utka-Nosik/projects/5)) configured with 5 columns (`Charter & Setup`, `To Do (MVP)`, `In Progress`, `Review / QA`, `Done`) and 9 populated cards.
+- [x] **Task Board Sync:** Shared public GitHub Projects board ([ArtEX Capstone (CLO1 & CLO3)](https://github.com/users/Utka-Nosik/projects/5)) configured for both teammates with 5 columns (`Charter & Setup`, `To Do (MVP)`, `In Progress`, `Review / QA`, `Done`) and 12 populated cards (9 Backend/Governance + 3 Frontend).
 - [ ] **Live Deployment Check:** Open [https://diploma-art.onrender.com](https://diploma-art.onrender.com) and verify:
   - Gallery loads and search/category filters work.
   - Registration/Login creates a real session and syncs user header across pages.
