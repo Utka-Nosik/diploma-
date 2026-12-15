@@ -3,7 +3,7 @@
 > **Aligned Course Learning Outcome:** CLO3 (Collaboration, Tooling & Execution Governance)  
 > **Competition Track:** Track B — Engineering Governance & Zero-Defect Challenge  
 > **Repository:** [https://github.com/Utka-Nosik/diploma-](https://github.com/Utka-Nosik/diploma-)  
-> **Primary Task Board:** [ArtEX YouTrack Project (`AWS`)](https://artex.youtrack.cloud/projects/AWS) + GitHub Issues / Projects Mirror
+> **Primary Task Board:** [GitHub Projects — ArtEX Capstone (CLO1 & CLO3)](https://github.com/users/Utka-Nosik/projects/5) (Public Board linked to `Utka-Nosik/diploma-`)
 
 ---
 

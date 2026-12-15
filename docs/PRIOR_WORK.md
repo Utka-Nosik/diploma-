@@ -52,7 +52,7 @@ git log -n 10 --oneline
 | **Data Models & Storage** | 4 Mongoose schemas (`models/{User,Artwork,Commission,Chat}.js`) + hybrid `data/store.js` & seeded `data/db.json` | Working (Atlas + offline fallback) |
 | **Frontend UI** | `frontend/index.html`, `frontend/pages/{login,profile,users,chats}.html`, CSS (`main`, `auth`, `login`, `profile`), JS (`api`, `auth`, `profile`), 5 screenshots in `frontend/assets/preview/` | Working prototype |
 | **Live Deployment** | [https://diploma-art.onrender.com](https://diploma-art.onrender.com) | Live on Render |
-| **External Task Tracker** | [YouTrack — ArtEX Project (AWS)](https://artex.youtrack.cloud/projects/AWS) | Created; requires CLO1/CLO3 workflow column & WIP alignment |
+| **External Task Tracker** | Earlier YouTrack project (`AWS`) from a prior Cloud Computing course; replaced in this Capstone sprint by a dedicated public GitHub Projects board ([projects/5](https://github.com/users/Utka-Nosik/projects/5)) | Migrated to GitHub Projects |
 | **External Documentation** | [Google Docs Project Specification](https://docs.google.com/document/d/1T23-jNKXgyj6EZ1w5x4RADl2IdUHlHtGefdcC9VqiD8/edit?usp=sharing) | External draft |
 
 ---

@@ -61,7 +61,8 @@ ArtEX MVP v1 provides a working full-stack application with:
 
 ### Project Links
 - **Live Deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)
-- **YouTrack Task Board:** [ArtEX YouTrack (`AWS`)](https://artex.youtrack.cloud/projects/AWS)
+- **Capstone Task Board (GitHub Projects):** [ArtEX Capstone (CLO1 & CLO3)](https://github.com/users/Utka-Nosik/projects/5)
+- **Passing CI Verification:** [GitHub Actions (`CI / mvp-tests`)](https://github.com/Utka-Nosik/diploma-/actions)
 - **Project Documentation:** [Google Docs Specification](https://docs.google.com/document/d/1T23-jNKXgyj6EZ1w5x4RADl2IdUHlHtGefdcC9VqiD8/edit?usp=sharing)
 
 ---

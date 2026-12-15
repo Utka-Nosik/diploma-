@@ -5,7 +5,7 @@
 > **Capstone Defense Mode:** **Solo Defense — Backend, Escrow Architecture, Persistence & Delivery Governance** (`Abdikul Bakdaulet`, Group `SE-2418`)  
 > **Repository:** [Utka-Nosik/diploma-](https://github.com/Utka-Nosik/diploma-)  
 > **Live Deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)  
-> **Task Board (YouTrack):** [ArtEX YouTrack Board (AWS)](https://artex.youtrack.cloud/projects/AWS)  
+> **Task Board (GitHub Projects):** [ArtEX Capstone (CLO1 & CLO3)](https://github.com/users/Utka-Nosik/projects/5)  
 > **Charter Version:** 1.1 (Baseline Date: `2026-12-15`)
 
 ---

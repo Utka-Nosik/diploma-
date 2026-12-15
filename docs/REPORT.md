@@ -12,7 +12,7 @@
 - **GitHub Repository:** [https://github.com/Utka-Nosik/diploma-](https://github.com/Utka-Nosik/diploma-)
 - **Baseline Commit (Prior-Work Snapshot):** [`090fe3b67c9a35d5a982259ac2148c5467d610c4`](https://github.com/Utka-Nosik/diploma-/commit/090fe3b67c9a35d5a982259ac2148c5467d610c4)
 - **Live Cloud Deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)
-- **Task Board (YouTrack):** [https://artex.youtrack.cloud/projects/AWS](https://artex.youtrack.cloud/projects/AWS)
+- **Task Board (GitHub Projects):** [https://github.com/users/Utka-Nosik/projects/5](https://github.com/users/Utka-Nosik/projects/5)
 - **External Project Docs:** [Google Docs Specification](https://docs.google.com/document/d/1T23-jNKXgyj6EZ1w5x4RADl2IdUHlHtGefdcC9VqiD8/edit?usp=sharing)
 
 ---
