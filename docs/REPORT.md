@@ -1,7 +1,7 @@
 # Capstone Assignment Report — Project Initiation, Charter & Delivery Workspace Setup (CLO1 & CLO3)
 
 **Project Title:** ArtEX — Design and Development of a Full-Stack Web Application for Safe Artist–Client Commission Exchange  
-**Student (Solo Defender):** Abdikul Bakdaulet (`GitHub: @Utka-Nosik`)  
+**Student (Solo Defender):** Abdikul Bakdaulet (`Group: SE-2418`, `GitHub: @Utka-Nosik`)  
 **Defended Scope:** Backend Architecture, Security & JWT Authentication, Hybrid MongoDB/JSON Persistence, Escrow Validator State Machine, Automated QA Testing, CI/CD & Delivery Governance  
 **Cross-Group Collaborator Note:** Abrayev Daniyal (`@PrimaryKey`, enrolled in a separate Capstone group) collaborates on the Frontend UI/UX in the shared repository and defends his Frontend portion independently.  
 **Supervisor / Instructor:** Botagoz Mirzagalikova  

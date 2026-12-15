@@ -2,7 +2,7 @@
 
 > **Course Learning Outcomes:** CLO1 (Project Planning & Chartering) & CLO3 (Collaboration, Tooling & Execution Governance)  
 > **Selected Competition Track:** **Track B — Engineering Governance & Zero-Defect Challenge**  
-> **Capstone Defense Mode:** **Solo Defense — Backend, Escrow Architecture, Persistence & Delivery Governance** (`Abdikul Bakdaulet`)  
+> **Capstone Defense Mode:** **Solo Defense — Backend, Escrow Architecture, Persistence & Delivery Governance** (`Abdikul Bakdaulet`, Group `SE-2418`)  
 > **Repository:** [Utka-Nosik/diploma-](https://github.com/Utka-Nosik/diploma-)  
 > **Live Deployment:** [https://diploma-art.onrender.com](https://diploma-art.onrender.com)  
 > **Task Board (YouTrack):** [ArtEX YouTrack Board (AWS)](https://artex.youtrack.cloud/projects/AWS)  

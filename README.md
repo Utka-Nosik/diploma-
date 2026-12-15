@@ -54,7 +54,7 @@ ArtEX MVP v1 provides a working full-stack application with:
 
 | Team Member | GitHub | Responsibilities |
 | :--- | :--- | :--- |
-| **Abdikul Bakdaulet** | `@Utka-Nosik` (`Bako`) | Team Lead, Backend API, Auth, Hybrid DB, Escrow Logic, Repo Governance & CI |
+| **Abdikul Bakdaulet** (`SE-2418`) | `@Utka-Nosik` (`Bako`) | Team Lead, Backend API, Auth, Hybrid DB, Escrow Logic, Repo Governance & CI |
 | **Abrayev Daniyal** | `@PrimaryKey` | Frontend UI/UX, Multi-Page Client Integration, MVP Verification & QA |
 
 **Supervisor:** Botagoz Mirzagalikova

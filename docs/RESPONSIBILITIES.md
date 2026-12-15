@@ -1,7 +1,7 @@
 # Individual Responsibilities & RACI Matrix — ArtEX (Solo Capstone Defense)
 
 > **Aligned Course Learning Outcome:** CLO3 (Collaboration, Tooling & Execution Governance — Individual Accountability)  
-> **Capstone Defense Mode:** **Solo Defense** — **Abdikul Bakdaulet** (`Utka-Nosik`) defends his independently owned **Backend, Escrow Architecture, Data Persistence, Automated QA & Delivery Governance** scope.  
+> **Capstone Defense Mode:** **Solo Defense** — **Abdikul Bakdaulet** (`SE-2418`, `@Utka-Nosik`) defends his independently owned **Backend, Escrow Architecture, Data Persistence, Automated QA & Delivery Governance** scope.  
 > **Cross-Group Context:** **Abrayev Daniyal** (`PrimaryKey`) is enrolled in a separate Capstone group and defends his Frontend UI/UX scope independently while collaborating on the shared ArtEX repository.  
 > **Competition Track:** Track B — Engineering Governance & Zero-Defect Challenge
 
