@@ -1,0 +1,6 @@
+flowchart LR
+  C([Client]) --> W[ArtEX web client<br/>HTML, CSS, JS]
+  A([Artist]) --> W
+  W -->|REST JSON + Bearer JWT| S[ArtEX API<br/>Express]
+  S --> D[(MongoDB Atlas<br/>or db.json)]
+  W -->|image requests| I[External image hosts]

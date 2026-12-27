@@ -1,0 +1,10 @@
+stateDiagram-v2
+  direction LR
+  [*] --> requested
+  requested --> accepted: artist
+  accepted --> payment_held: client
+  payment_held --> in_progress: artist
+  in_progress --> delivered: artist
+  delivered --> completed: client
+  delivered --> disputed: client
+  completed --> [*]
