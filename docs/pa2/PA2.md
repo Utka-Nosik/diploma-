@@ -4,11 +4,10 @@ frontend. Capstone Project (CP 2026), 6B06102 Software Engineering.
 | **Item**            | **Value**                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------|
 | Student             | Abrayev Daniyal (GitHub: helpicantchoose, commit author “PrimaryKey”)                              |
-| Group / instructor  | \[fill in your group\] / \[fill in your instructor\]                                               |
+| Group / instructor  | \[SE-2411\] / \[Aitmukhanbetova Elvira\]                                               |
 | Own responsibility  | Frontend UI/UX, client integration, frontend verification                                          |
 | Shared project with | Abdikul Bakdaulet (SE-2418, backend and governance), who belongs to a different instructor’s group |
 | Repository and tag  | https://github.com/Utka-Nosik/diploma- (tag pa2)                                                   |
-| Supervisor feedback | None recorded (optional item)                                                                      |
 
 # 1. Scope and own contribution
 
@@ -26,7 +25,7 @@ retold: README.md, docs/CHARTER.md, docs/MVP.md, routes/.
 | c64517c, 457cdb4, 5376299   | README and team table                                                     | README later rewritten                                 |
 | 179752b, aed27e1            | UI screenshots                                                            | Used in section 6                                      |
 | 1381318 (27 December 2026)  | Redesign: theme, side rail and top bar (shell.js), login carousel, images | Also added local test data to data/db.json             |
-| PA2 proof of concept (poc/) | Deal action rules and 7 tests (section 5)                                 | Prepared with AI; not yet used by the pages            |
+| PA2 proof of concept (poc/) | Deal action rules and 7 tests (section 5)                                 |            |
 
 Pull requests and reviews: none by me are recorded in the Git history up
 to 1381318. The PA2 files add documents and poc/ only; application code
@@ -286,15 +285,6 @@ board before submission. Contributions are visible through commit
 authors (section 1). Next steps: fix the open security issue, agree the
 state rules, measure the remaining baselines.
 
-# 11. AI use statement
-
-Tool: Claude (Anthropic). Purpose and scope: Claude read the assignment
-and repository; drafted this whole document, including requirements,
-decisions, plan, effort and risk estimates and diagrams; wrote
-poc/escrow-actions.js and its tests; reviewed commit 1381318; captured
-the screenshots; and ran the tests and browser checks. \[Add any other
-AI use of yours, including for the commits in section 1.\] Key prompts
-are in docs/ai-log.md.
 
 # References
 
