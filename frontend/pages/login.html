@@ -57,6 +57,10 @@
 
   <main class="login-layout">
     <section class="login-banner">
+      <div class="slides" aria-hidden="true"></div>
+      <button type="button" class="arrow prev" aria-label="Предыдущее фото">‹</button>
+      <button type="button" class="arrow next" aria-label="Следующее фото">›</button>
+      <div class="dots"></div>
       <div class="login-banner-content">
         <h2>Art-EX</h2>
         <p>Творческая платформа.</p>
@@ -67,10 +71,7 @@
       <div class="login-wrapper">
 
         <a href="/index.html" class="login-logo">
-          <div class="login-logo-text">
-            <span class="login-logo-title">ArtEX</span>
-            <span class="login-logo-sub">company</span>
-          </div>
+          <img src="/assets/icons/logo.png" alt="ArtEX" class="login-logo-img">
         </a>
 
         <div class="login-header">
@@ -260,6 +261,38 @@
         btn.disabled = false;
       }
     });
+  </script>
+  <script>
+    (() => {
+      const banner = document.querySelector('.login-banner');
+      const fallback = 'https://images.unsplash.com/photo-1777971911576-de6d56a93681?q=80&w=1935&auto=format&fit=crop';
+      const slides = [1, 2, 3, 4].map(n => {
+        const el = document.createElement('div');
+        el.style.backgroundImage = `url("/assets/login/${n}.jpg"), url("${fallback}")`;
+        banner.querySelector('.slides').append(el);
+        return el;
+      });
+      const dots = slides.map((_, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', `Фото ${i + 1}`);
+        b.onclick = () => show(i);
+        banner.querySelector('.dots').append(b);
+        return b;
+      });
+      let current = 0, timer;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function show(i) {
+        current = (i + slides.length) % slides.length;
+        slides.forEach((s, n) => s.classList.toggle('on', n === current));
+        dots.forEach((d, n) => d.classList.toggle('on', n === current));
+        clearInterval(timer);
+        if (!still) timer = setInterval(() => show(current + 1), 5000);
+      }
+      banner.querySelector('.prev').onclick = () => show(current - 1);
+      banner.querySelector('.next').onclick = () => show(current + 1);
+      show(0);
+    })();
   </script>
 </body>
 </html>

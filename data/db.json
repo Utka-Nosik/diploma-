@@ -132,6 +132,40 @@
   ],
   "commissions": [
     {
+      "id": "comm_1793445624777",
+      "status": "completed",
+      "createdAt": "2026-10-31T11:20:24.777Z",
+      "escrowValidator": {
+        "isHeld": false,
+        "heldAmount": 0,
+        "platformFee": 1750,
+        "heldAt": null,
+        "releasedAt": "2026-10-31T11:20:33.768Z",
+        "validationNote": "Funds released to artist upon verified client approval."
+      },
+      "timeline": [
+        {
+          "status": "requested",
+          "timestamp": "2026-10-31T11:20:24.777Z",
+          "note": "Commission request submitted."
+        },
+        {
+          "status": "completed",
+          "timestamp": "2026-10-31T11:20:33.768Z",
+          "note": "Статус обновлен в панели валидатора: completed"
+        }
+      ],
+      "title": "апав",
+      "description": "",
+      "artistId": "u_mikudasu",
+      "artistName": "Mikudasu",
+      "clientId": "u_bakdaulet",
+      "clientName": "Bakdaulet_Client",
+      "price": 35000,
+      "currency": "KZT",
+      "deadline": "7 дней"
+    },
+    {
       "id": "comm_1792689498687",
       "status": "completed",
       "createdAt": "2026-10-22T17:18:18.687Z",
@@ -140,7 +174,7 @@
         "heldAmount": 5000,
         "platformFee": 250,
         "heldAt": "2026-10-22T17:18:30.216Z",
-        "releasedAt": "2026-10-22T17:20:37.351Z",
+        "releasedAt": "2026-10-31T10:56:30.420Z",
         "validationNote": "Funds released to artist upon verified client approval."
       },
       "timeline": [
@@ -167,6 +201,16 @@
         {
           "status": "completed",
           "timestamp": "2026-10-22T17:20:37.351Z",
+          "note": "Статус обновлен в панели валидатора: completed"
+        },
+        {
+          "status": "delivered",
+          "timestamp": "2026-10-31T10:56:28.912Z",
+          "note": "Статус обновлен в панели валидатора: delivered"
+        },
+        {
+          "status": "completed",
+          "timestamp": "2026-10-31T10:56:30.420Z",
           "note": "Статус обновлен в панели валидатора: completed"
         }
       ],
@@ -494,6 +538,49 @@
         {
           "id": "msg_1792689637351",
           "timestamp": "2026-10-22T17:20:37.351Z",
+          "senderId": "system",
+          "senderName": "ArtEX Validator",
+          "text": "🎉 Client confirmed delivery! Funds released to the artist. Deal completed safely."
+        },
+        {
+          "id": "msg_1793444175167",
+          "timestamp": "2026-10-31T10:56:15.167Z",
+          "senderId": "u_mikudasu",
+          "senderName": "Mikudasu",
+          "text": "ghbdtn"
+        },
+        {
+          "id": "msg_1793444188912",
+          "timestamp": "2026-10-31T10:56:28.912Z",
+          "senderId": "system",
+          "senderName": "ArtEX Validator",
+          "text": "Artist submitted work for client review."
+        },
+        {
+          "id": "msg_1793444190420",
+          "timestamp": "2026-10-31T10:56:30.420Z",
+          "senderId": "system",
+          "senderName": "ArtEX Validator",
+          "text": "🎉 Client confirmed delivery! Funds released to the artist. Deal completed safely."
+        }
+      ]
+    },
+    {
+      "id": "chat_comm_1793445624777",
+      "participants": [
+        "system"
+      ],
+      "messages": [
+        {
+          "id": "msg_1793445624797",
+          "timestamp": "2026-10-31T11:20:24.797Z",
+          "senderId": "system",
+          "senderName": "ArtEX Validator",
+          "text": "🛡️ New commission deal initiated: \"апав\" for 35 000 KZT. Awaiting artist acceptance."
+        },
+        {
+          "id": "msg_1793445633769",
+          "timestamp": "2026-10-31T11:20:33.769Z",
           "senderId": "system",
           "senderName": "ArtEX Validator",
           "text": "🎉 Client confirmed delivery! Funds released to the artist. Deal completed safely."

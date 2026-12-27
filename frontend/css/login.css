@@ -24,7 +24,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(108, 92, 231, 0.2) 0%, rgba(20, 20, 30, 0.6) 100%);
+  background: rgba(16, 42, 46, 0.5);
 }
 
 .login-banner-content {
@@ -73,8 +73,8 @@
 }
 
 .login-logo svg {
-  width: 52px;
-  height: 52px;
+  width: 140px;
+  height: 140px;
 }
 
 .login-logo-text {
@@ -278,3 +278,19 @@
     min-width: 100%;
   }
 }
+/* Carousel */
+.login-banner { background: #102a2e; }
+.slides, .slides div { position: absolute; inset: 0; }
+.slides div { background: center / cover no-repeat; opacity: 0; transition: opacity .8s; }
+.slides div.on { opacity: 1; }
+.login-banner::before { z-index: 1; pointer-events: none; }
+.arrow { position: absolute; z-index: 2; top: 50%; translate: 0 -50%; width: 40px; height: 40px; border: 0;
+  border-radius: 50%; background: rgba(255,255,255,.25); color: #fff; font-size: 1.6rem; cursor: pointer; }
+.arrow:hover { background: rgba(255,255,255,.45); }
+.prev { left: 16px; }
+.next { right: 16px; }
+.dots { position: absolute; z-index: 2; bottom: 16px; left: 50%; translate: -50% 0; display: flex; gap: 8px; }
+.dots button { width: 8px; height: 8px; border: 0; border-radius: 50%; background: rgba(255,255,255,.45); cursor: pointer; }
+.dots button.on { background: #fff; }
+
+.login-logo-img { height: 250px; width: auto; max-width: 100%; }
