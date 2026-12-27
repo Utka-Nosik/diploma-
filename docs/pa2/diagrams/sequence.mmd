@@ -1,0 +1,14 @@
+sequenceDiagram
+  actor U as Client or artist
+  participant Page as chats.html
+  participant Rules as escrow-actions.js
+  participant API as ArtEX API
+  U->>Page: open a deal
+  Page->>API: GET /api/commissions
+  API-->>Page: deal status
+  Page->>Rules: allowedActions(status, role)
+  Rules-->>Page: allowed actions
+  Page-->>U: show only those buttons
+  U->>Page: click an action
+  Page->>API: PATCH /api/commissions/:id/status
+  API-->>Page: updated deal

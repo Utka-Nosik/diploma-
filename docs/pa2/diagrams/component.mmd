@@ -1,0 +1,9 @@
+flowchart LR
+  P[Pages<br/>index, users, profile,<br/>chats, login] --> SH[shell.js<br/>side rail, top bar]
+  P --> AU[auth.js<br/>session, nav]
+  P --> AP[api.js<br/>REST client]
+  P -.planned.-> EA[escrow-actions.js<br/>PoC in poc/]
+  AU --> AP
+  AU --> LS[(localStorage<br/>user, token)]
+  AP --> LS
+  AP --> R[Express routes]

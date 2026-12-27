@@ -1,0 +1,9 @@
+flowchart LR
+  G([Visitor]) --- U1(Browse, search, filter)
+  G --- U2(Register, log in)
+  G --- U3(View artist profile)
+  C([Client]) --- U4(Order commission)
+  C --- U5(Fund escrow, approve, dispute)
+  A([Artist]) --- U6(Accept, start, deliver)
+  C --- U7(Chat on a deal)
+  A --- U7
