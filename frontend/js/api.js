@@ -121,6 +121,26 @@ const api = {
         body: JSON.stringify(body)
       });
     }
+  },
+
+  // --- Web3 / MetaMask (Ethereum Sepolia) ---
+  web3: {
+    getConfig: () =>
+      api.request('/web3/config'),
+    getNonce: () =>
+      api.request('/web3/nonce'),
+    linkWallet: (address, signature) =>
+      api.request('/web3/wallet/link', {
+        method: 'POST',
+        body: JSON.stringify({ address, signature })
+      }),
+    unlinkWallet: () =>
+      api.request('/web3/wallet/link', { method: 'DELETE' }),
+    verifyPurchase: (artworkId, txHash) =>
+      api.request(`/web3/artworks/${encodeURIComponent(artworkId)}/verify-purchase`, {
+        method: 'POST',
+        body: JSON.stringify({ txHash })
+      })
   }
 };
 
