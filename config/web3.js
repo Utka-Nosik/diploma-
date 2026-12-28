@@ -16,10 +16,15 @@ const ARTEX_MARKETPLACE_ABI = [
 // Demo testnet rate: 10,000,000 KZT = 1 Sepolia ETH
 // so a 50,000 KZT artwork costs 0.005 Sepolia ETH (easy to test with free faucet funds)
 const DEFAULT_KZT_PER_ETH = 10000000;
+// Deployed ArtEXMarketplace.sol on Ethereum Sepolia (tx 0x7bf1c0cf4069a34217ad0963bd4a2e5a7b9ac73dd7b82a7a9606bdad200dd656)
+const DEFAULT_SEPOLIA_CONTRACT_ADDRESS = '0x673a97E33b3f31Ca6fa2FBB984710229135A07aB';
 
 function getWeb3Config() {
   const chainId = Number(process.env.WEB3_CHAIN_ID || 11155111);
-  const contractAddress = (process.env.WEB3_CONTRACT_ADDRESS || '').trim();
+  const envContract = process.env.WEB3_CONTRACT_ADDRESS;
+  const contractAddress = envContract !== undefined
+    ? envContract.trim()
+    : (chainId === 11155111 ? DEFAULT_SEPOLIA_CONTRACT_ADDRESS : '');
   const rpcUrl = (process.env.WEB3_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com').trim();
   const explorerUrl = (process.env.WEB3_EXPLORER_URL || 'https://sepolia.etherscan.io').replace(/\/+$/, '');
   const kztPerEth = Number(process.env.WEB3_KZT_PER_ETH || DEFAULT_KZT_PER_ETH);

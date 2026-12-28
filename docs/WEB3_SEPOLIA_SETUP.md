@@ -2,6 +2,13 @@
 
 ArtEX supports purchasing artworks on-chain via **MetaMask** on the free **Ethereum Sepolia Testnet** (no real money required).
 
+## Live Deployed Smart Contract (Ethereum Sepolia)
+- **Contract:** `ArtEXMarketplace.sol` (`solc 0.8.28`)
+- **Contract Address:** `0x673a97E33b3f31Ca6fa2FBB984710229135A07aB`
+- **Sepolia Etherscan:** https://sepolia.etherscan.io/address/0x673a97E33b3f31Ca6fa2FBB984710229135A07aB
+- **Deploy Transaction:** https://sepolia.etherscan.io/tx/0x7bf1c0cf4069a34217ad0963bd4a2e5a7b9ac73dd7b82a7a9606bdad200dd656
+- **Platform Fee:** `500 bps` (5% platform fee, 95% paid directly to artist)
+
 ## How It Works
 1. **Wallet Ownership Proof (`personal_sign`):** Users connect MetaMask in their Profile or Gallery. The backend issues a one-time nonce (`GET /api/web3/nonce`), MetaMask signs it, and `POST /api/web3/wallet/link` verifies the signature with `ethers.verifyMessage` before saving `walletAddress`.
 2. **Smart Contract Mode (`contracts/ArtEXMarketplace.sol`):** When `WEB3_CONTRACT_ADDRESS` is configured, clicking **«🦊 Купить»** on any artwork calls `purchaseArtwork(artworkId, artistWallet)` on-chain. The Solidity contract automatically sends **95% to the artist**, **5% platform fee to `platformOwner`**, prevents double-buying, and emits `ArtworkPurchased`.
