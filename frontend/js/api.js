@@ -8,22 +8,33 @@ const API_BASE_URL = window.location.protocol === 'file:'
   : `${window.location.origin}/api`;
 
 const api = {
-  // --- Generic Request Helper ---
   async request(endpoint, options = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
     const token = localStorage.getItem('artex_token');
 
     const headers = {
       'Content-Type': 'application/json',
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {})
     };
 
     try {
       const response = await fetch(url, { ...options, headers });
-      const data = await response.json();
+      const rawText = await response.text();
+      let data = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = { error: rawText };
+        }
+      }
+
       if (!response.ok) {
-        throw new Error(data.error || `HTTP ${response.status}`);
+        const err = new Error(data.error || `HTTP ${response.status}`);
+        err.status = response.status;
+        err.data = data;
+        throw err;
       }
       return data;
     } catch (err) {
@@ -34,12 +45,17 @@ const api = {
 
   // --- Auth ---
   auth: {
-    login: (identifier, password) => 
+    login: (identifier, password) =>
       api.request('/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }),
-    register: (userData) => 
+    register: (userData) =>
       api.request('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
-    getMe: () => 
-      api.request('/auth/me')
+    getMe: () =>
+      api.request('/auth/me'),
+    changePassword: (currentPassword, newPassword) =>
+      api.request('/auth/password', {
+        method: 'PUT',
+        body: JSON.stringify({ currentPassword, newPassword })
+      })
   },
 
   // --- Users & Artists ---
@@ -48,10 +64,10 @@ const api = {
       const qs = new URLSearchParams(params).toString();
       return api.request(`/users${qs ? '?' + qs : ''}`);
     },
-    getById: (id) => 
-      api.request(`/users/${id}`),
-    update: (id, updates) => 
-      api.request(`/users/${id}`, { method: 'PUT', body: JSON.stringify(updates) })
+    getById: (id) =>
+      api.request(`/users/${encodeURIComponent(id)}`),
+    update: (id, updates) =>
+      api.request(`/users/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(updates) })
   },
 
   // --- Artworks ---
@@ -60,12 +76,14 @@ const api = {
       const qs = new URLSearchParams(params).toString();
       return api.request(`/artworks${qs ? '?' + qs : ''}`);
     },
-    getById: (id) => 
-      api.request(`/artworks/${id}`),
-    create: (artworkData) => 
+    getById: (id) =>
+      api.request(`/artworks/${encodeURIComponent(id)}`),
+    create: (artworkData) =>
       api.request('/artworks', { method: 'POST', body: JSON.stringify(artworkData) }),
-    like: (id) => 
-      api.request(`/artworks/${id}/like`, { method: 'POST' })
+    remove: (id) =>
+      api.request(`/artworks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    like: (id) =>
+      api.request(`/artworks/${encodeURIComponent(id)}/like`, { method: 'POST' })
   },
 
   // --- Commissions & Escrow Validator ---
@@ -74,26 +92,36 @@ const api = {
       const qs = new URLSearchParams(params).toString();
       return api.request(`/commissions${qs ? '?' + qs : ''}`);
     },
-    getById: (id) => 
-      api.request(`/commissions/${id}`),
-    create: (orderData) => 
+    getById: (id) =>
+      api.request(`/commissions/${encodeURIComponent(id)}`),
+    create: (orderData) =>
       api.request('/commissions', { method: 'POST', body: JSON.stringify(orderData) }),
-    updateStatus: (id, status, note) => 
-      api.request(`/commissions/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, note }) }),
-    submitDelivery: (id, previewUrl, comment) => 
-      api.request(`/commissions/${id}/deliver`, { method: 'POST', body: JSON.stringify({ previewUrl, comment }) })
+    updateStatus: (id, status, note) =>
+      api.request(`/commissions/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, note })
+      }),
+    submitDelivery: (id, previewUrl, comment) =>
+      api.request(`/commissions/${encodeURIComponent(id)}/deliver`, {
+        method: 'POST',
+        body: JSON.stringify({ previewUrl, comment })
+      })
   },
 
   // --- Chats ---
   chats: {
-    getAll: (userId) => 
-      api.request(`/chats${userId ? '?userId=' + userId : ''}`),
-    getById: (chatId) => 
-      api.request(`/chats/${chatId}`),
-    sendMessage: (chatId, messageData) => 
-      api.request(`/chats/${chatId}/messages`, { method: 'POST', body: JSON.stringify(messageData) })
+    getAll: (userId) =>
+      api.request(`/chats${userId ? '?userId=' + encodeURIComponent(userId) : ''}`),
+    getById: (chatId) =>
+      api.request(`/chats/${encodeURIComponent(chatId)}`),
+    sendMessage: (chatId, text) => {
+      const body = typeof text === 'string' ? { text } : { text: text && text.text };
+      return api.request(`/chats/${encodeURIComponent(chatId)}/messages`, {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+    }
   }
 };
 
-// Expose globally for vanilla JS scripts
 window.ArtEX_API = api;

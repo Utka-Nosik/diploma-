@@ -20,7 +20,6 @@
       object-fit: cover;
       border: 3px solid var(--primary-light);
       margin-bottom: 14px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
     }
     .user-name {
       font-size: 1.2rem;
@@ -48,6 +47,7 @@
       justify-content: space-around;
       width: 100%;
       background: var(--bg);
+      border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px;
       margin-bottom: 18px;
@@ -91,12 +91,12 @@
           <li><a href="/index.html">🖼️ Галерея</a></li>
           <li><a href="/pages/users.html" class="active">👥 Художники</a></li>
           <li><a href="/pages/chats.html">🛡️ Сделки и Чаты</a></li>
-          <li><a href="/pages/profile.html?id=u_mikudasu">👤 Мой Профиль</a></li>
+          <li><a href="/pages/profile.html">👤 Мой Профиль</a></li>
         </ul>
       </nav>
       <div class="user-pill">
         <span class="user-dot"></span>
-        <span id="nav-user">Mikudasu (Artist)</span>
+        <span id="nav-user">Войти / Регистрация</span>
       </div>
     </div>
   </header>
@@ -137,16 +137,20 @@
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>
   <script>
-    if (window.ArtEX_Auth) {
-      ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
-    }
+    const esc = (v) => ArtEX_Auth.escapeHtml(v);
     let allUsers = [];
     let selectedRole = '';
+    let activeUser = null;
+
+    async function startup() {
+      activeUser = await ArtEX_Auth.initSession(document.getElementById('nav-user'));
+      await loadUsers();
+    }
 
     async function loadUsers() {
       try {
         allUsers = await ArtEX_API.users.getAll();
-        renderUsers(allUsers);
+        applyUserFilters();
       } catch (err) {
         document.getElementById('users-grid').innerHTML = `
           <div style="grid-column: 1/-1; text-align: center; color: var(--danger); padding: 30px;">
@@ -165,36 +169,38 @@
 
       container.innerHTML = list.map(user => {
         const isArtist = user.role === 'artist';
+        const isSelf = activeUser && activeUser.id === user.id;
         const roleLabel = isArtist ? 'Художник' : (user.role === 'moderator' ? 'Модератор' : 'Заказчик');
         const roleClass = isArtist ? 'badge-open' : (user.role === 'moderator' ? 'badge-disputed' : 'badge-held');
+        const statusText = user.commissionStatus === 'open' ? '🟢 Open' : (user.commissionStatus === 'busy' ? '🟡 Busy' : '🔴 Closed');
 
         return `
           <div class="card user-card">
-            <img src="${user.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80'}" alt="${user.username}" class="user-avatar">
-            <h3 class="user-name">${user.username}</h3>
+            <img src="${esc(user.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80')}" alt="${esc(user.username)}" class="user-avatar">
+            <h3 class="user-name">${esc(user.username)}</h3>
             <span class="badge ${roleClass} user-role-badge">${roleLabel}</span>
-            <div class="user-location">📍 ${user.location || 'Казахстан'}</div>
-            <p class="user-bio">${user.bio || 'Участник платформы ArtEX.'}</p>
+            <div class="user-location">📍 ${esc(user.location || 'Казахстан')}</div>
+            <p class="user-bio">${esc(user.bio || 'Участник платформы ArtEX.')}</p>
 
             ${isArtist ? `
               <div class="user-stats-row">
                 <div class="stat-item">
-                  <span class="stat-value">⭐ ${user.stats ? user.stats.rating : '5.0'}</span>
+                  <span class="stat-value">⭐ ${user.stats ? (user.stats.rating || '5.0') : '5.0'}</span>
                   <span class="stat-label">Рейтинг</span>
                 </div>
                 <div class="stat-item">
-                  <span class="stat-value">🎨 ${user.stats ? user.stats.completedCommissions : 0}</span>
+                  <span class="stat-value">🎨 ${user.stats ? (user.stats.completedCommissions || 0) : 0}</span>
                   <span class="stat-label">Сделок</span>
                 </div>
                 <div class="stat-item">
-                  <span class="stat-value">${user.commissionStatus === 'open' ? '🟢 Open' : '🔴 Closed'}</span>
+                  <span class="stat-value">${statusText}</span>
                   <span class="stat-label">Заказы</span>
                 </div>
               </div>
             ` : `
               <div class="user-stats-row">
                 <div class="stat-item">
-                  <span class="stat-value">📦 ${user.stats ? user.stats.orderedCommissions || 0 : 0}</span>
+                  <span class="stat-value">📦 ${user.stats ? (user.stats.orderedCommissions || 0) : 0}</span>
                   <span class="stat-label">Заказов</span>
                 </div>
                 <div class="stat-item">
@@ -205,8 +211,8 @@
             `}
 
             <div class="user-actions">
-              <a href="/pages/profile.html?id=${user.id}" class="btn btn-secondary btn-sm">Профиль</a>
-              ${isArtist ? `<a href="/pages/chats.html?artistId=${user.id}" class="btn btn-sm">Заказать</a>` : ''}
+              <a href="/pages/profile.html?id=${encodeURIComponent(user.id)}" class="btn btn-secondary btn-sm">Профиль</a>
+              ${isArtist && !isSelf ? `<a href="/pages/chats.html?artistId=${encodeURIComponent(user.id)}" class="btn btn-sm">Заказать</a>` : ''}
             </div>
           </div>
         `;
@@ -216,7 +222,7 @@
     function filterRole(role) {
       selectedRole = role;
       document.querySelectorAll('#role-pills .filter-pill').forEach(btn => {
-        btn.classList.toggle('active', 
+        btn.classList.toggle('active',
           (role === '' && btn.innerText === 'Все пользователи') ||
           (role === 'artist' && btn.innerText.includes('Художники')) ||
           (role === 'client' && btn.innerText.includes('Заказчики')) ||
@@ -233,12 +239,12 @@
     function applyUserFilters(searchQuery = document.getElementById('user-search').value) {
       let filtered = allUsers;
       if (selectedRole) {
-        filtered = filtered.filter(u => u.role.toLowerCase() === selectedRole.toLowerCase());
+        filtered = filtered.filter(u => (u.role || '').toLowerCase() === selectedRole.toLowerCase());
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        filtered = filtered.filter(u => 
-          u.username.toLowerCase().includes(q) || 
+        filtered = filtered.filter(u =>
+          (u.username || '').toLowerCase().includes(q) ||
           (u.bio && u.bio.toLowerCase().includes(q)) ||
           (u.location && u.location.toLowerCase().includes(q))
         );
@@ -246,7 +252,7 @@
       renderUsers(filtered);
     }
 
-    loadUsers();
+    startup();
   </script>
 </body>
 </html>

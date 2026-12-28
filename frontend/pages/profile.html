@@ -16,7 +16,6 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      box-shadow: var(--shadow);
       margin-bottom: 30px;
       overflow: hidden;
     }
@@ -39,13 +38,13 @@
       border-radius: 50%;
       border: 4px solid var(--surface);
       object-fit: cover;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
     }
     .profile-title-row {
       display: flex;
       align-items: center;
       gap: 12px;
       margin-bottom: 6px;
+      flex-wrap: wrap;
     }
     .profile-username {
       font-size: 1.6rem;
@@ -58,6 +57,7 @@
       color: var(--text-muted);
       font-size: 0.9rem;
       margin-bottom: 14px;
+      flex-wrap: wrap;
     }
     .profile-bio-text {
       font-size: 1rem;
@@ -95,6 +95,7 @@
       gap: 12px;
       border-bottom: 2px solid var(--border);
       margin-bottom: 24px;
+      flex-wrap: wrap;
     }
     .tab-btn {
       padding: 12px 20px;
@@ -126,7 +127,6 @@
       border-radius: var(--radius);
       padding: 24px;
       text-align: center;
-      box-shadow: var(--shadow);
     }
     .price-tier-name {
       font-size: 1.1rem;
@@ -147,10 +147,40 @@
       line-height: 1.5;
     }
 
-    .user-link {
-    text-decoration: none;
-    color: inherit;
-    cursor: pointer;
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 42, 46, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+    }
+    .modal-box {
+      background: var(--surface);
+      padding: 26px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      width: 480px;
+      max-width: 92%;
+    }
+    .form-group {
+      margin-bottom: 12px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
     }
   </style>
 </head>
@@ -168,15 +198,13 @@
           <li><a href="/index.html">🖼️ Галерея</a></li>
           <li><a href="/pages/users.html">👥 Художники</a></li>
           <li><a href="/pages/chats.html">🛡️ Сделки и Чаты</a></li>
-          <li><a href="/pages/profile.html?id=u_mikudasu" class="active">👤 Мой Профиль</a></li>
+          <li><a href="/pages/profile.html" class="active">👤 Мой Профиль</a></li>
         </ul>
       </nav>
-      <a href="/pages/login.html" class="user-link">
-        <div class="user-pill">
-          <span class="user-dot"></span>
-          <span id="nav-username">Log Out</span>
-        </div>
-      </a>
+      <div class="user-pill">
+        <span class="user-dot"></span>
+        <span id="nav-user">Войти / Регистрация</span>
+      </div>
     </div>
   </header>
   <script src="/js/shell.js"></script>
@@ -187,7 +215,8 @@
       <div class="profile-header-content">
         <div class="profile-avatar-row">
           <img id="p-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80" alt="Avatar" class="profile-large-avatar">
-          <div style="display: flex; gap: 10px;">
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="btn-edit-profile" class="btn btn-secondary" style="display: none;" onclick="openEditModal()">✏️ Редактировать профиль</button>
             <a id="btn-commission" href="/pages/chats.html" class="btn">🛡️ Заказать через Escrow</a>
           </div>
         </div>
@@ -200,23 +229,23 @@
 
         <div class="profile-meta">
           <span id="p-location">📍 Казахстан</span>
-          <span id="p-joined">📅 На платформе с мая 2026</span>
-          <span id="p-email">✉️ ...</span>
+          <span id="p-joined">📅 На платформе с 2026</span>
+          <span id="p-email" style="display: none;">✉️ ...</span>
         </div>
 
         <p id="p-bio" class="profile-bio-text">...</p>
 
         <div class="profile-stats-bar">
           <div class="p-stat">
-            <span id="p-stat-rating" class="p-stat-val">⭐ 4.95</span>
+            <span id="p-stat-rating" class="p-stat-val">⭐ 5.0</span>
             <span class="p-stat-lbl">Рейтинг клиентов</span>
           </div>
           <div class="p-stat">
-            <span id="p-stat-comms" class="p-stat-val">28</span>
-            <span class="p-stat-lbl">Завершённых сделок</span>
+            <span id="p-stat-comms" class="p-stat-val">0</span>
+            <span id="p-stat-lbl">Завершённых сделок</span>
           </div>
           <div class="p-stat">
-            <span id="p-stat-active" class="p-stat-val">2</span>
+            <span id="p-stat-active" class="p-stat-val">0</span>
             <span class="p-stat-lbl">Активных в работе</span>
           </div>
           <div class="p-stat">
@@ -247,20 +276,20 @@
         <h3 class="price-tier-name">Быстрый скетч</h3>
         <div id="price-sketch" class="price-amount">15,000 ₸</div>
         <p class="price-desc">Концепт персонажа, лайн-арт, базовая заливка цветом. Срок 2-3 дня.</p>
-        <a href="/pages/chats.html" class="btn btn-secondary btn-sm" style="width: 100%;">Выбрать скетч</a>
+        <a id="tier-sketch-link" href="/pages/chats.html" class="btn btn-secondary btn-sm" style="width: 100%;">Выбрать скетч</a>
       </div>
       <div class="price-card" style="border-color: var(--primary);">
         <span class="badge badge-held" style="margin-bottom: 8px;">Популярный выбор</span>
         <h3 class="price-tier-name">Half-Body (По пояс)</h3>
         <div id="price-half" class="price-amount">35,000 ₸</div>
         <p class="price-desc">Детализированный персонаж с тенями, светом и простым фоном. Срок 5-7 дней.</p>
-        <a href="/pages/chats.html" class="btn btn-sm" style="width: 100%;">Выбрать Half-Body</a>
+        <a id="tier-half-link" href="/pages/chats.html" class="btn btn-sm" style="width: 100%;">Выбрать Half-Body</a>
       </div>
       <div class="price-card">
         <h3 class="price-tier-name">Полная иллюстрация</h3>
         <div id="price-full" class="price-amount">65,000 ₸</div>
         <p class="price-desc">Высокая детализация персонажа + полный проработанный фон + коммерческая лицензия. Срок 10-14 дней.</p>
-        <a href="/pages/chats.html" class="btn btn-secondary btn-sm" style="width: 100%;">Выбрать Full Art</a>
+        <a id="tier-full-link" href="/pages/chats.html" class="btn btn-secondary btn-sm" style="width: 100%;">Выбрать Full Art</a>
       </div>
     </div>
 
@@ -269,14 +298,58 @@
       <h2 style="margin-bottom: 14px; color: var(--primary);">🛡️ Как работает защита сделок ArtEX Escrow</h2>
       <p style="margin-bottom: 14px;">Платформа ArtEX устраняет риск невыплаты для художника и риск обмана для заказчика:</p>
       <ol style="padding-left: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 8px;">
-        <li><strong>Заказчик открывает сделку</strong> и вносит депозит (например, 45,000 ₸).</li>
-        <li><strong>Система ArtEX замораживает средства</strong> на нейтральном эскроу-счёте. Художник видит статус <em>«Оплата заморожена»</em> и спокойно приступает к работе.</li>
-        <li><strong>Художник сдаёт превью/результат</strong> через специальную форму платформы.</li>
-        <li><strong>Заказчик проверяет и утверждает работу:</strong> средства автоматически переводятся художнику. Если возникли разногласия — модератор проверяет переписку и решает спор.</li>
+        <li><strong>Заказчик открывает сделку</strong> и описывает задачу с бюджетом (например, 45,000 ₸).</li>
+        <li><strong>Художник принимает заказ</strong>, после чего заказчик замораживает депозит на нейтральном эскроу-счёте.</li>
+        <li><strong>Художник сдаёт превью/результат</strong> через форму сдачи работы, и ArtEX Validator фиксирует это в чате.</li>
+        <li><strong>Заказчик проверяет и утверждает работу:</strong> средства освобождаются художнику. При споре модератор проверяет чат и выносит решение.</li>
       </ol>
       <a href="/pages/chats.html" class="btn">Перейти к моим сделкам</a>
     </div>
   </main>
+
+  <!-- Modal: Edit Profile -->
+  <div class="modal-overlay" id="modal-edit">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 14px;">Редактировать профиль</h3>
+      <form id="edit-profile-form">
+        <div class="form-group">
+          <label for="edit-location">Город / локация</label>
+          <input type="text" id="edit-location" maxlength="120">
+        </div>
+        <div class="form-group">
+          <label for="edit-bio">О себе</label>
+          <textarea id="edit-bio" rows="3" maxlength="500"></textarea>
+        </div>
+        <div class="form-group" id="edit-status-group">
+          <label for="edit-status">Статус заказов</label>
+          <select id="edit-status">
+            <option value="open">Open — принимаю заказы</option>
+            <option value="busy">Busy — ограниченно</option>
+            <option value="closed">Closed — заказы закрыты</option>
+          </select>
+        </div>
+        <div id="edit-pricing-group">
+          <div class="form-group">
+            <label for="edit-price-sketch">Цена: Скетч (KZT)</label>
+            <input type="number" id="edit-price-sketch" min="0">
+          </div>
+          <div class="form-group">
+            <label for="edit-price-half">Цена: Half-Body (KZT)</label>
+            <input type="number" id="edit-price-half" min="0">
+          </div>
+          <div class="form-group">
+            <label for="edit-price-full">Цена: Полная иллюстрация (KZT)</label>
+            <input type="number" id="edit-price-full" min="0">
+          </div>
+        </div>
+        <div id="edit-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px;"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Отмена</button>
+          <button type="submit" class="btn" id="edit-save-btn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <footer class="footer">
     <p>ArtEX Kazakhstan — Safe Artist-Client Commission Exchange • Дипломный проект</p>
@@ -285,76 +358,177 @@
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>
   <script>
+    const esc = (v) => ArtEX_Auth.escapeHtml(v);
     const urlParams = new URLSearchParams(window.location.search);
-    const currentAuthUser = window.ArtEX_Auth ? ArtEX_Auth.getCurrentUser() : { id: 'u_mikudasu' };
-    const userId = urlParams.get('id') || currentAuthUser.id || 'u_mikudasu';
+    let activeUser = null;
+    let viewedProfile = null;
 
-    (function syncProfileHeader() {
-      const navUsername = document.getElementById('nav-username');
-      if (!navUsername || !window.ArtEX_Auth) return;
-      if (ArtEX_Auth.isAuthenticated()) {
-        navUsername.textContent = `${currentAuthUser.username} · Выйти`;
-        navUsername.closest('a').addEventListener('click', (e) => {
-          e.preventDefault();
-          ArtEX_Auth.logout();
-        });
-      } else {
-        navUsername.textContent = 'Войти';
-      }
-    })();
+    async function startup() {
+      activeUser = await ArtEX_Auth.initSession(document.getElementById('nav-user'));
+      const targetId = urlParams.get('id') || (activeUser && activeUser.id) || 'u_mikudasu';
+      await loadProfile(targetId);
+    }
 
-    async function loadProfile() {
+    async function loadProfile(targetId) {
       try {
-        const user = await ArtEX_API.users.getById(userId);
+        const user = await ArtEX_API.users.getById(targetId);
+        viewedProfile = user;
+
+        const isOwner = Boolean(activeUser && (activeUser.id === user.id || activeUser.role === 'moderator'));
+        const isSelf = Boolean(activeUser && activeUser.id === user.id);
+        const isArtist = user.role === 'artist';
 
         document.getElementById('p-username').innerText = user.username;
         document.getElementById('p-avatar').src = user.avatar || document.getElementById('p-avatar').src;
         document.getElementById('p-location').innerText = `📍 ${user.location || 'Казахстан'}`;
         document.getElementById('p-joined').innerText = `📅 На платформе с ${user.joined || '2026'}`;
-        document.getElementById('p-email').innerText = `✉️ ${user.email}`;
         document.getElementById('p-bio').innerText = user.bio || 'Участник платформы ArtEX.';
-        document.getElementById('btn-commission').href = `/pages/chats.html?artistId=${user.id}`;
+
+        const emailEl = document.getElementById('p-email');
+        if (user.email) {
+          emailEl.style.display = 'inline';
+          emailEl.innerText = `✉️ ${user.email}`;
+        } else {
+          emailEl.style.display = 'none';
+        }
+
+        const roleBadge = document.getElementById('p-role-badge');
+        roleBadge.innerText = isArtist ? 'Художник' : (user.role === 'moderator' ? 'Модератор' : 'Заказчик');
+        roleBadge.className = `badge ${isArtist ? 'badge-open' : (user.role === 'moderator' ? 'badge-disputed' : 'badge-held')}`;
+
+        const statusBadge = document.getElementById('p-status-badge');
+        if (isArtist) {
+          statusBadge.style.display = 'inline-flex';
+          const statusLabel = user.commissionStatus === 'closed'
+            ? '● Commissions Closed'
+            : (user.commissionStatus === 'busy' ? '● Limited Slots' : '● Open for Commissions');
+          statusBadge.innerText = statusLabel;
+        } else {
+          statusBadge.style.display = 'none';
+        }
+
+        document.getElementById('btn-edit-profile').style.display = isOwner ? 'inline-flex' : 'none';
+        const commBtn = document.getElementById('btn-commission');
+        if (isArtist && !isSelf) {
+          commBtn.style.display = 'inline-flex';
+          commBtn.href = `/pages/chats.html?artistId=${encodeURIComponent(user.id)}`;
+        } else {
+          commBtn.style.display = 'none';
+        }
 
         if (user.stats) {
           document.getElementById('p-stat-rating').innerText = `⭐ ${user.stats.rating || '5.0'}`;
-          document.getElementById('p-stat-comms').innerText = user.stats.completedCommissions || 0;
+          document.getElementById('p-stat-comms').innerText = user.stats.completedCommissions || user.stats.orderedCommissions || 0;
           document.getElementById('p-stat-active').innerText = user.stats.activeOrders || 0;
         }
 
-        if (user.pricing) {
-          if (user.pricing.sketch) document.getElementById('price-sketch').innerText = `${user.pricing.sketch.toLocaleString()} ₸`;
-          if (user.pricing.halfBody) document.getElementById('price-half').innerText = `${user.pricing.halfBody.toLocaleString()} ₸`;
-          if (user.pricing.fullIllustration) document.getElementById('price-full').innerText = `${user.pricing.fullIllustration.toLocaleString()} ₸`;
-        }
+        const sketchPrice = (user.pricing && user.pricing.sketch) || 15000;
+        const halfPrice = (user.pricing && user.pricing.halfBody) || 35000;
+        const fullPrice = (user.pricing && user.pricing.fullIllustration) || 65000;
+        document.getElementById('price-sketch').innerText = `${Number(sketchPrice).toLocaleString()} ₸`;
+        document.getElementById('price-half').innerText = `${Number(halfPrice).toLocaleString()} ₸`;
+        document.getElementById('price-full').innerText = `${Number(fullPrice).toLocaleString()} ₸`;
 
-        renderPortfolio(user.artworks || []);
+        document.getElementById('tier-sketch-link').href = `/pages/chats.html?artistId=${encodeURIComponent(user.id)}&price=${sketchPrice}&tier=${encodeURIComponent('Быстрый скетч')}`;
+        document.getElementById('tier-half-link').href = `/pages/chats.html?artistId=${encodeURIComponent(user.id)}&price=${halfPrice}&tier=${encodeURIComponent('Half-Body (По пояс)')}`;
+        document.getElementById('tier-full-link').href = `/pages/chats.html?artistId=${encodeURIComponent(user.id)}&price=${fullPrice}&tier=${encodeURIComponent('Полная иллюстрация')}`;
+
+        renderPortfolio(user.artworks || [], isOwner);
       } catch (err) {
-        console.error('Error loading profile:', err);
+        document.getElementById('p-username').innerText = 'Профиль не найден';
+        document.getElementById('p-bio').innerText = err.message || 'Ошибка загрузки профиля';
       }
     }
 
-    function renderPortfolio(artworks) {
+    function renderPortfolio(artworks, canDelete) {
       const container = document.getElementById('tab-portfolio');
       if (artworks.length === 0) {
-        container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">Художник пока не загрузил работы.</div>`;
+        container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">Работ пока нет.</div>`;
         return;
       }
 
       container.innerHTML = artworks.map(art => `
         <div class="card">
-          <img src="${art.imageUrl}" alt="${art.title}" style="width: 100%; height: 220px; object-fit: cover;">
+          <img src="${esc(art.imageUrl)}" alt="${esc(art.title)}" style="width: 100%; height: 220px; object-fit: cover;">
           <div style="padding: 16px;">
-            <h4 style="margin-bottom: 4px;">${art.title}</h4>
-            <span class="badge badge-held" style="margin-bottom: 8px;">${art.category}</span>
-            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">${art.description}</p>
+            <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
+            <span class="badge badge-held" style="margin-bottom: 8px;">${esc(art.category)}</span>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">${esc(art.description || '')}</p>
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px;">
-              <strong style="font-size: 1.05rem;">${Number(art.price).toLocaleString()} ₸</strong>
-              <span style="font-size: 0.85rem; color: var(--text-muted);">❤️ ${art.likesCount || 0}</span>
+              <strong style="font-size: 1.05rem;">${Number(art.price || 0).toLocaleString()} ₸</strong>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 0.85rem; color: var(--text-muted);">❤️ ${art.likesCount || 0}</span>
+                ${canDelete ? `<button class="btn btn-secondary btn-sm" onclick="deleteArtwork('${esc(art.id)}')">Удалить</button>` : ''}
+              </div>
             </div>
           </div>
         </div>
       `).join('');
     }
+
+    async function deleteArtwork(artId) {
+      if (!confirm('Удалить эту работу из портфолио?')) return;
+      try {
+        await ArtEX_API.artworks.remove(artId);
+        await loadProfile(viewedProfile.id);
+      } catch (err) {
+        alert('Ошибка удаления: ' + err.message);
+      }
+    }
+
+    function openEditModal() {
+      if (!viewedProfile) return;
+      document.getElementById('edit-error').textContent = '';
+      document.getElementById('edit-location').value = viewedProfile.location || '';
+      document.getElementById('edit-bio').value = viewedProfile.bio || '';
+      const isArtist = viewedProfile.role === 'artist';
+      document.getElementById('edit-status-group').style.display = isArtist ? 'block' : 'none';
+      document.getElementById('edit-pricing-group').style.display = isArtist ? 'block' : 'none';
+      if (isArtist) {
+        document.getElementById('edit-status').value = viewedProfile.commissionStatus || 'open';
+        document.getElementById('edit-price-sketch').value = (viewedProfile.pricing && viewedProfile.pricing.sketch) || 15000;
+        document.getElementById('edit-price-half').value = (viewedProfile.pricing && viewedProfile.pricing.halfBody) || 35000;
+        document.getElementById('edit-price-full').value = (viewedProfile.pricing && viewedProfile.pricing.fullIllustration) || 65000;
+      }
+      document.getElementById('modal-edit').style.display = 'flex';
+    }
+
+    function closeEditModal() {
+      document.getElementById('modal-edit').style.display = 'none';
+    }
+
+    document.getElementById('edit-profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('edit-error');
+      const btn = document.getElementById('edit-save-btn');
+      errEl.textContent = '';
+      btn.disabled = true;
+
+      try {
+        const payload = {
+          location: document.getElementById('edit-location').value.trim(),
+          bio: document.getElementById('edit-bio').value.trim()
+        };
+        if (viewedProfile.role === 'artist') {
+          payload.commissionStatus = document.getElementById('edit-status').value;
+          payload.pricing = {
+            sketch: Number(document.getElementById('edit-price-sketch').value),
+            halfBody: Number(document.getElementById('edit-price-half').value),
+            fullIllustration: Number(document.getElementById('edit-price-full').value)
+          };
+        }
+        const updated = await ArtEX_API.users.update(viewedProfile.id, payload);
+        if (activeUser && activeUser.id === updated.id) {
+          ArtEX_Auth.setCurrentUser(updated);
+        }
+        closeEditModal();
+        await loadProfile(viewedProfile.id);
+      } catch (err) {
+        errEl.textContent = err.message || 'Ошибка сохранения профиля';
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     function switchTab(tabName, btn) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -365,7 +539,7 @@
       document.getElementById('tab-escrow').style.display = tabName === 'escrow' ? 'block' : 'none';
     }
 
-    loadProfile();
+    startup();
   </script>
 </body>
 </html>

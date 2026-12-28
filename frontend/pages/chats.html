@@ -22,7 +22,6 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      box-shadow: var(--shadow);
     }
     .sidebar-header {
       padding: 16px 20px;
@@ -53,6 +52,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
     .deal-item-title {
       font-weight: 700;
@@ -63,6 +63,7 @@
       font-weight: 800;
       font-size: 0.88rem;
       color: var(--primary);
+      white-space: nowrap;
     }
     .deal-item-participants {
       font-size: 0.82rem;
@@ -77,10 +78,8 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      box-shadow: var(--shadow);
     }
 
-    /* Contract Header & Stepper */
     .contract-header {
       padding: 16px 24px;
       border-bottom: 1px solid var(--border);
@@ -90,6 +89,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
       margin-bottom: 14px;
     }
     .contract-title {
@@ -148,10 +148,9 @@
       background: var(--primary);
       border-color: var(--primary);
       color: white;
-      box-shadow: 0 0 0 4px var(--primary-light);
     }
     .step-label {
-      font-size: 0.75rem;
+      font-size: 0.73rem;
       font-weight: 600;
       color: var(--text-muted);
     }
@@ -175,6 +174,17 @@
       font-weight: 700;
       color: var(--text-muted);
       margin-right: 4px;
+    }
+    .delivery-banner {
+      display: none;
+      padding: 10px 24px;
+      background: #f0fdf4;
+      border-bottom: 1px solid #bbf7d0;
+      font-size: 0.88rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     /* Message Stream */
@@ -246,28 +256,36 @@
       outline: none;
       font-size: 0.95rem;
     }
-    .chat-input:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px var(--primary-light);
+
+    /* Auth Gate Card */
+    .auth-gate {
+      display: none;
+      max-width: 520px;
+      margin: 40px auto;
+      padding: 36px 28px;
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
     }
 
-    /* Modal for New Commission */
+    /* Modals */
     .modal-overlay {
       position: fixed;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0,0,0,0.4);
+      inset: 0;
+      background: rgba(16, 42, 46, 0.45);
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 200;
+      z-index: 300;
     }
     .modal-box {
       background: white;
       padding: 28px;
       border-radius: var(--radius);
+      border: 1px solid var(--border);
       width: 480px;
-      max-width: 90%;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      max-width: 92%;
     }
     .form-group {
       margin-bottom: 14px;
@@ -279,13 +297,24 @@
       margin-bottom: 6px;
       color: var(--text-main);
     }
-    .form-group input, .form-group textarea {
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
       width: 100%;
       padding: 10px 14px;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.9rem;
       outline: none;
+    }
+    @media (max-width: 820px) {
+      .chats-layout {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      .chat-pane {
+        min-height: 520px;
+      }
     }
   </style>
 </head>
@@ -303,28 +332,35 @@
           <li><a href="/index.html">🖼️ Галерея</a></li>
           <li><a href="/pages/users.html">👥 Художники</a></li>
           <li><a href="/pages/chats.html" class="active">🛡️ Сделки и Чаты</a></li>
-          <li><a href="/pages/profile.html?id=u_mikudasu">👤 Мой Профиль</a></li>
+          <li><a href="/pages/profile.html">👤 Мой Профиль</a></li>
         </ul>
       </nav>
       <div class="user-pill">
         <span class="user-dot"></span>
-        <span id="nav-user">Mikudasu (Artist)</span>
+        <span id="nav-user">Войти / Регистрация</span>
       </div>
     </div>
   </header>
   <script src="/js/shell.js"></script>
 
   <main class="main-content" style="padding-top: 18px;">
-    <div class="chats-layout">
-      
+    <!-- Guest Gate -->
+    <section id="auth-gate" class="auth-gate">
+      <h2 style="margin-bottom: 10px;">Войдите, чтобы открыть сделки и чаты</h2>
+      <p style="color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
+        Переписка по заказам и управление ArtEX Escrow доступны только авторизованным участникам сделки.
+      </p>
+      <a href="/pages/login.html?next=%2Fpages%2Fchats.html" class="btn">Войти / Регистрация</a>
+    </section>
+
+    <div class="chats-layout" id="chats-layout">
       <!-- Left Sidebar: Deals -->
       <aside class="chats-sidebar">
         <div class="sidebar-header">
-          <strong style="font-size: 0.95rem;">Активные комиссии</strong>
+          <strong style="font-size: 0.95rem;">Мои сделки</strong>
           <button class="btn btn-sm" onclick="openNewModal()">+ Заказать</button>
         </div>
         <ul id="deals-list" class="deals-list">
-          <!-- Loaded dynamically -->
           <li style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
             Загрузка сделок...
           </li>
@@ -343,50 +379,51 @@
               </div>
             </div>
             <div style="text-align: right;">
-              <div id="c-price" style="font-size: 1.3rem; font-weight: 800; color: var(--primary);">45,000 ₸</div>
-              <span id="c-status-badge" class="badge badge-held">Оплата заморожена 🛡️</span>
+              <div id="c-price" style="font-size: 1.3rem; font-weight: 800; color: var(--primary);">—</div>
+              <span id="c-status-badge" class="badge badge-held">—</span>
             </div>
           </div>
 
           <!-- Escrow Stepper -->
           <div class="stepper" id="escrow-stepper">
-            <div class="step-node completed" data-step="requested">
+            <div class="step-node" data-step="requested">
               <div class="step-circle">1</div>
               <span class="step-label">Заявка</span>
             </div>
-            <div class="step-node completed" data-step="payment_held">
+            <div class="step-node" data-step="accepted">
               <div class="step-circle">2</div>
-              <span class="step-label">Депозит Escrow</span>
+              <span class="step-label">Принято</span>
             </div>
-            <div class="step-node active" data-step="in_progress">
+            <div class="step-node" data-step="payment_held">
               <div class="step-circle">3</div>
+              <span class="step-label">Escrow</span>
+            </div>
+            <div class="step-node" data-step="in_progress">
+              <div class="step-circle">4</div>
               <span class="step-label">В работе</span>
             </div>
             <div class="step-node" data-step="delivered">
-              <div class="step-circle">4</div>
-              <span class="step-label">Сдача работы</span>
+              <div class="step-circle">5</div>
+              <span class="step-label">Сдача</span>
             </div>
             <div class="step-node" data-step="completed">
-              <div class="step-circle">5</div>
+              <div class="step-circle">6</div>
               <span class="step-label">Выплата</span>
             </div>
           </div>
         </div>
 
-        <!-- Testing Actions Bar for Escrow Transitions -->
+        <!-- Role-aware Escrow Actions Bar -->
         <div class="actions-bar" id="actions-bar">
-          <span class="actions-label">Действия валидатора:</span>
-          <button class="btn btn-sm btn-secondary" onclick="updateDealStatus('payment_held')">🔒 Заморозить в Escrow</button>
-          <button class="btn btn-sm btn-secondary" onclick="updateDealStatus('in_progress')">🎨 Начать работу</button>
-          <button class="btn btn-sm btn-secondary" onclick="updateDealStatus('delivered')">📤 Сдать результат</button>
-          <button class="btn btn-sm btn-success" onclick="updateDealStatus('completed')">🎉 Подтвердить & Выплатить</button>
-          <button class="btn btn-sm" style="background: #e74c3c;" onclick="updateDealStatus('disputed')">⚠️ Спор</button>
+          <span class="actions-label">Действия Escrow:</span>
+          <span style="font-size: 0.82rem; color: var(--text-muted);">Выберите сделку</span>
         </div>
 
+        <!-- Delivery Preview Banner -->
+        <div class="delivery-banner" id="delivery-banner"></div>
+
         <!-- Messages Stream -->
-        <div class="messages-stream" id="messages-stream">
-          <!-- Loaded dynamically -->
-        </div>
+        <div class="messages-stream" id="messages-stream"></div>
 
         <!-- Input Bar -->
         <div class="chat-input-row">
@@ -394,7 +431,6 @@
           <button class="btn" onclick="sendMsg()">Отправить ➔</button>
         </div>
       </section>
-
     </div>
   </main>
 
@@ -403,27 +439,49 @@
     <div class="modal-box">
       <h3 style="margin-bottom: 16px;">🛡️ Новая безопасная сделка ArtEX</h3>
       <div class="form-group">
-        <label>Художник</label>
-        <select id="modal-artist" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
-          <option value="u_mikudasu">Mikudasu (Алматы)</option>
-          <option value="u_daniyal">DaniyalArt (Астана)</option>
-        </select>
+        <label for="modal-artist">Художник</label>
+        <select id="modal-artist"></select>
       </div>
       <div class="form-group">
-        <label>Название / Тема заказа</label>
-        <input type="text" id="modal-title" placeholder="например, Аниме арт персонажа для соцсетей">
+        <label for="modal-title">Название / Тема заказа</label>
+        <input type="text" id="modal-title" placeholder="Например, Аниме арт персонажа">
       </div>
       <div class="form-group">
-        <label>Бюджет сделки (KZT)</label>
-        <input type="number" id="modal-price" value="35000">
+        <label for="modal-desc">Описание задачи</label>
+        <textarea id="modal-desc" rows="2" placeholder="Пожелания по стилю, формату и деталям..."></textarea>
       </div>
       <div class="form-group">
-        <label>Срок выполнения</label>
+        <label for="modal-price">Бюджет сделки (KZT)</label>
+        <input type="number" id="modal-price" min="1000" value="35000">
+      </div>
+      <div class="form-group">
+        <label for="modal-deadline">Срок выполнения</label>
         <input type="text" id="modal-deadline" value="7 дней">
       </div>
-      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+      <div id="modal-new-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px;">
         <button class="btn btn-secondary" onclick="closeNewModal()">Отмена</button>
-        <button class="btn" onclick="createCommissionOrder()">Создать заказ</button>
+        <button class="btn" id="create-comm-btn" onclick="createCommissionOrder()">Создать заказ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Submit Delivery Preview -->
+  <div class="modal-overlay" id="modal-deliver">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 14px;">📤 Сдать работу на проверку</h3>
+      <div class="form-group">
+        <label for="deliver-url">Ссылка на превью работы (URL)</label>
+        <input type="url" id="deliver-url" placeholder="https://...">
+      </div>
+      <div class="form-group">
+        <label for="deliver-comment">Комментарий заказчику</label>
+        <textarea id="deliver-comment" rows="3" placeholder="Готов финальный рендер, жду подтверждения!"></textarea>
+      </div>
+      <div id="modal-deliver-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn btn-secondary" onclick="closeDeliverModal()">Отмена</button>
+        <button class="btn" onclick="submitDeliveryOrder()">Отправить превью</button>
       </div>
     </div>
   </div>
@@ -435,18 +493,55 @@
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>
   <script>
-    const activeUser = window.ArtEX_Auth
-      ? ArtEX_Auth.getCurrentUser()
-      : { id: 'u_mikudasu', username: 'Mikudasu', role: 'artist', isDemo: true };
-    if (window.ArtEX_Auth) {
-      ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
-    }
+    const esc = (v) => ArtEX_Auth.escapeHtml(v);
+    let activeUser = null;
     let commissions = [];
+    let artistsList = [];
     let currentCommission = null;
-    let currentChat = null;
+
+    const ACTION_META = {
+      accepted: { label: '✅ Принять заказ', cls: 'btn btn-sm' },
+      payment_held: { label: '🔒 Заморозить в Escrow', cls: 'btn btn-sm' },
+      in_progress: { label: '🎨 В работу', cls: 'btn btn-sm btn-secondary' },
+      delivered: { label: '📤 Сдать результат', cls: 'btn btn-sm', isDeliverModal: true },
+      completed: { label: '🎉 Подтвердить & Выплатить', cls: 'btn btn-sm btn-success' },
+      disputed: { label: '⚠️ Открыть спор', cls: 'btn btn-sm btn-secondary' },
+      cancelled: { label: '❌ Отменить', cls: 'btn btn-sm btn-secondary' }
+    };
 
     async function init() {
-      await loadCommissions();
+      activeUser = await ArtEX_Auth.initSession(document.getElementById('nav-user'));
+      if (!activeUser) {
+        document.getElementById('chats-layout').style.display = 'none';
+        document.getElementById('auth-gate').style.display = 'block';
+        return;
+      }
+
+      await Promise.all([loadArtists(), loadCommissions()]);
+
+      // Support deep links from Gallery / Profile (?artistId=...&price=...&tier=...)
+      const params = new URLSearchParams(window.location.search);
+      const preArtist = params.get('artistId');
+      if (preArtist && preArtist !== activeUser.id) {
+        openNewModal(preArtist, params.get('price'), params.get('tier'));
+      }
+    }
+
+    async function loadArtists() {
+      try {
+        const users = await ArtEX_API.users.getAll({ role: 'artist' });
+        artistsList = users.filter(u => u.id !== activeUser.id);
+        const sel = document.getElementById('modal-artist');
+        if (artistsList.length === 0) {
+          sel.innerHTML = `<option value="">Нет доступных художников</option>`;
+        } else {
+          sel.innerHTML = artistsList.map(a =>
+            `<option value="${esc(a.id)}">${esc(a.username)} (${esc(a.location || 'Казахстан')})</option>`
+          ).join('');
+        }
+      } catch (err) {
+        console.error('Error loading artists:', err);
+      }
     }
 
     async function loadCommissions() {
@@ -454,48 +549,109 @@
         commissions = await ArtEX_API.commissions.getAll();
         renderDealsList(commissions);
         if (commissions.length > 0) {
-          selectCommission(commissions[0].id);
+          const keep = currentCommission && commissions.find(c => c.id === currentCommission.id);
+          await selectCommission(keep ? keep.id : commissions[0].id);
+        } else {
+          document.getElementById('deals-list').innerHTML = `
+            <li style="padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+              У вас пока нет сделок. Нажмите «+ Заказать», чтобы создать первую.
+            </li>
+          `;
+          document.getElementById('messages-stream').innerHTML = `
+            <div class="msg msg-system">Здесь появится переписка и журнал ArtEX Validator после создания сделки.</div>
+          `;
         }
       } catch (err) {
-        console.error('Error loading commissions:', err);
+        if (err.status === 401) {
+          ArtEX_Auth.clearSession();
+          ArtEX_Auth.redirectToLogin('/pages/chats.html');
+        } else {
+          console.error('Error loading commissions:', err);
+        }
       }
     }
 
     function renderDealsList(list) {
       const container = document.getElementById('deals-list');
+      if (list.length === 0) return;
       container.innerHTML = list.map(c => `
-        <li class="deal-item ${currentCommission && currentCommission.id === c.id ? 'active' : ''}" onclick="selectCommission('${c.id}')">
+        <li class="deal-item ${currentCommission && currentCommission.id === c.id ? 'active' : ''}" onclick="selectCommission('${esc(c.id)}')">
           <div class="deal-item-header">
-            <span class="deal-item-title">${c.title}</span>
-            <span class="deal-item-price">${Number(c.price).toLocaleString()} ₸</span>
+            <span class="deal-item-title">${esc(c.title)}</span>
+            <span class="deal-item-price">${Number(c.price || 0).toLocaleString()} ₸</span>
           </div>
-          <div class="deal-item-participants">Художник: @${c.artistName} • Заказчик: @${c.clientName}</div>
+          <div class="deal-item-participants">Художник: @${esc(c.artistName)} • Заказчик: @${esc(c.clientName)}</div>
           <div><span class="badge ${getBadgeClass(c.status)}">${formatStatus(c.status)}</span></div>
         </li>
       `).join('');
     }
 
     async function selectCommission(commId) {
-      currentCommission = commissions.find(c => c.id === commId) || await ArtEX_API.commissions.getById(commId);
-      
-      document.querySelectorAll('.deal-item').forEach(el => el.classList.remove('active'));
+      try {
+        currentCommission = await ArtEX_API.commissions.getById(commId);
+        const idx = commissions.findIndex(c => c.id === currentCommission.id);
+        if (idx !== -1) commissions[idx] = currentCommission;
+      } catch {
+        currentCommission = commissions.find(c => c.id === commId);
+      }
+      if (!currentCommission) return;
+
       renderDealsList(commissions);
 
-      // Fill header
       document.getElementById('c-title').innerText = currentCommission.title;
-      document.getElementById('c-parties').innerText = `Художник: @${currentCommission.artistName}  |  Заказчик: @${currentCommission.clientName}  |  Срок: ${currentCommission.deadline || 'Договорной'}`;
-      document.getElementById('c-price').innerText = `${Number(currentCommission.price).toLocaleString()} ₸`;
-      
+      document.getElementById('c-parties').innerText =
+        `Художник: @${currentCommission.artistName}  |  Заказчик: @${currentCommission.clientName}  |  Срок: ${currentCommission.deadline || 'Договорной'}`;
+      document.getElementById('c-price').innerText = `${Number(currentCommission.price || 0).toLocaleString()} ₸`;
+
       const badge = document.getElementById('c-status-badge');
       badge.className = `badge ${getBadgeClass(currentCommission.status)}`;
       badge.innerText = formatStatus(currentCommission.status);
 
       updateStepper(currentCommission.status);
-      loadChatForCommission(currentCommission.id);
+      renderActionsBar(currentCommission);
+      renderDeliveryBanner(currentCommission);
+      await loadChatForCommission(currentCommission.id);
+    }
+
+    function renderActionsBar(commission) {
+      const bar = document.getElementById('actions-bar');
+      const actions = Array.isArray(commission.allowedActions) ? commission.allowedActions : [];
+      if (actions.length === 0) {
+        bar.innerHTML = `<span class="actions-label">Действия Escrow:</span>
+          <span style="font-size: 0.82rem; color: var(--text-muted);">
+            ${['completed', 'cancelled'].includes(commission.status)
+              ? 'Сделка закрыта.'
+              : 'Ожидается действие второй стороны или модератора.'}
+          </span>`;
+        return;
+      }
+
+      const buttonsHtml = actions.map(st => {
+        const meta = ACTION_META[st] || { label: st, cls: 'btn btn-sm btn-secondary' };
+        const handler = meta.isDeliverModal
+          ? 'openDeliverModal()'
+          : `updateDealStatus('${esc(st)}')`;
+        return `<button class="${meta.cls}" onclick="${handler}">${meta.label}</button>`;
+      }).join('');
+
+      bar.innerHTML = `<span class="actions-label">Доступные действия:</span>${buttonsHtml}`;
+    }
+
+    function renderDeliveryBanner(commission) {
+      const banner = document.getElementById('delivery-banner');
+      if (commission.delivery && commission.delivery.previewUrl) {
+        banner.style.display = 'flex';
+        banner.innerHTML = `
+          <span>📎 <strong>Превью работы сдано:</strong> ${esc(commission.delivery.comment || 'Готово к проверке')}</span>
+          <a href="${esc(commission.delivery.previewUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">Открыть превью</a>
+        `;
+      } else {
+        banner.style.display = 'none';
+      }
     }
 
     function updateStepper(status) {
-      const steps = ['requested', 'payment_held', 'in_progress', 'delivered', 'completed'];
+      const steps = ['requested', 'accepted', 'payment_held', 'in_progress', 'delivered', 'completed'];
       const currentIdx = steps.indexOf(status);
 
       document.querySelectorAll('.step-node').forEach((node) => {
@@ -503,6 +659,7 @@
         const nodeIdx = steps.indexOf(stepName);
 
         node.classList.remove('completed', 'active');
+        if (currentIdx === -1) return;
         if (nodeIdx < currentIdx || (status === 'completed' && nodeIdx <= currentIdx)) {
           node.classList.add('completed');
         } else if (nodeIdx === currentIdx) {
@@ -514,12 +671,11 @@
     async function loadChatForCommission(commId) {
       const chatId = `chat_${commId}`;
       try {
-        let chat = await ArtEX_API.chats.getById(chatId);
+        const chat = await ArtEX_API.chats.getById(chatId);
         renderMessages(chat.messages || []);
       } catch (err) {
-        // Fallback demo chat if not found
         renderMessages([
-          { senderId: 'system', senderName: 'ArtEX Validator', text: '🛡️ Сделка инициирована. Депозит находится под защитой платформы.' }
+          { senderId: 'system', senderName: 'ArtEX Validator', text: '🛡️ Чат сделки готов к переписке.' }
         ]);
       }
     }
@@ -528,14 +684,14 @@
       const container = document.getElementById('messages-stream');
       container.innerHTML = messages.map(m => {
         if (m.senderId === 'system') {
-          return `<div class="msg msg-system">${m.text}</div>`;
+          return `<div class="msg msg-system">${esc(m.text)}</div>`;
         }
-        const isMe = m.senderId === activeUser.id;
+        const isMe = activeUser && m.senderId === activeUser.id;
         return `
           <div class="msg ${isMe ? 'msg-artist' : 'msg-client'}">
-            <span class="msg-author">${m.senderName}</span>
-            <span>${m.text}</span>
-            <span class="msg-time">${m.timestamp ? new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : ''}</span>
+            <span class="msg-author">${esc(m.senderName)}</span>
+            <span>${esc(m.text)}</span>
+            <span class="msg-time">${m.timestamp ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
           </div>
         `;
       }).join('');
@@ -549,87 +705,144 @@
 
       const chatId = `chat_${currentCommission.id}`;
       try {
-        await ArtEX_API.chats.sendMessage(chatId, {
-          senderId: activeUser.id,
-          senderName: activeUser.username,
-          text
-        });
+        await ArtEX_API.chats.sendMessage(chatId, text);
         input.value = '';
-        loadChatForCommission(currentCommission.id);
+        await loadChatForCommission(currentCommission.id);
       } catch (err) {
-        console.error('Error sending message:', err);
+        alert('Не удалось отправить сообщение: ' + err.message);
       }
     }
 
     async function updateDealStatus(newStatus) {
       if (!currentCommission) return;
       try {
-        const updated = await ArtEX_API.commissions.updateStatus(currentCommission.id, newStatus, `Статус обновлен в панели валидатора: ${newStatus}`);
+        const updated = await ArtEX_API.commissions.updateStatus(currentCommission.id, newStatus);
         currentCommission = updated;
         const idx = commissions.findIndex(c => c.id === updated.id);
         if (idx !== -1) commissions[idx] = updated;
-
-        selectCommission(currentCommission.id);
+        await selectCommission(currentCommission.id);
       } catch (err) {
         alert('Ошибка смены статуса: ' + err.message);
       }
     }
 
+    function openDeliverModal() {
+      document.getElementById('modal-deliver-error').textContent = '';
+      document.getElementById('deliver-url').value = (currentCommission && currentCommission.delivery && currentCommission.delivery.previewUrl) || '';
+      document.getElementById('deliver-comment').value = '';
+      document.getElementById('modal-deliver').style.display = 'flex';
+    }
+
+    function closeDeliverModal() {
+      document.getElementById('modal-deliver').style.display = 'none';
+    }
+
+    async function submitDeliveryOrder() {
+      const errEl = document.getElementById('modal-deliver-error');
+      errEl.textContent = '';
+      const previewUrl = document.getElementById('deliver-url').value.trim();
+      const comment = document.getElementById('deliver-comment').value.trim();
+      if (!previewUrl) {
+        errEl.textContent = 'Укажите ссылку на превью работы';
+        return;
+      }
+      try {
+        const updated = await ArtEX_API.commissions.submitDelivery(currentCommission.id, previewUrl, comment);
+        currentCommission = updated;
+        closeDeliverModal();
+        await selectCommission(currentCommission.id);
+      } catch (err) {
+        errEl.textContent = err.message || 'Ошибка сдачи работы';
+      }
+    }
+
     function getBadgeClass(status) {
-      switch(status) {
+      switch (status) {
         case 'requested': return 'badge-held';
+        case 'accepted': return 'badge-open';
         case 'payment_held': return 'badge-held';
         case 'in_progress': return 'badge-progress';
         case 'delivered': return 'badge-progress';
         case 'completed': return 'badge-completed';
         case 'disputed': return 'badge-disputed';
+        case 'cancelled': return 'badge-disputed';
         default: return 'badge-open';
       }
     }
 
     function formatStatus(status) {
-      switch(status) {
+      switch (status) {
         case 'requested': return 'Заявка отправлена';
+        case 'accepted': return 'Принято художником';
         case 'payment_held': return '🔒 Депозит в Escrow';
         case 'in_progress': return '🎨 В работе';
         case 'delivered': return '📤 Сдано на проверку';
         case 'completed': return '🎉 Завершено & Выплачено';
         case 'disputed': return '⚠️ В споре';
+        case 'cancelled': return '❌ Отменено';
         default: return status;
       }
     }
 
-    function openNewModal() {
+    function openNewModal(preArtistId, prePrice, preTier) {
+      document.getElementById('modal-new-error').textContent = '';
+      if (preArtistId) {
+        const sel = document.getElementById('modal-artist');
+        if ([...sel.options].some(o => o.value === preArtistId)) {
+          sel.value = preArtistId;
+        }
+      }
+      if (prePrice && Number(prePrice) > 0) {
+        document.getElementById('modal-price').value = Number(prePrice);
+      }
+      if (preTier) {
+        document.getElementById('modal-title').value = `Заказ: ${preTier}`;
+      }
       document.getElementById('modal-new').style.display = 'flex';
     }
+
     function closeNewModal() {
       document.getElementById('modal-new').style.display = 'none';
     }
 
     async function createCommissionOrder() {
+      const errEl = document.getElementById('modal-new-error');
+      const btn = document.getElementById('create-comm-btn');
+      errEl.textContent = '';
+
       const artistId = document.getElementById('modal-artist').value;
       const title = document.getElementById('modal-title').value.trim();
-      const price = document.getElementById('modal-price').value;
-      const deadline = document.getElementById('modal-deadline').value;
+      const description = document.getElementById('modal-desc').value.trim();
+      const price = Number(document.getElementById('modal-price').value);
+      const deadline = document.getElementById('modal-deadline').value.trim();
 
+      if (!artistId) {
+        errEl.textContent = 'Выберите художника';
+        return;
+      }
       if (!title) {
-        alert('Пожалуйста, введите название заказа');
+        errEl.textContent = 'Введите название заказа';
         return;
       }
 
+      btn.disabled = true;
       try {
         const newOrder = await ArtEX_API.commissions.create({
           title,
+          description,
           artistId,
-          clientId: !activeUser.isDemo ? activeUser.id : 'u_bakdaulet',
-          price: Number(price),
+          price,
           deadline
         });
+        document.getElementById('modal-title').value = '';
+        document.getElementById('modal-desc').value = '';
         closeNewModal();
         await loadCommissions();
-        selectCommission(newOrder.id);
+        await selectCommission(newOrder.id);
       } catch (err) {
-        alert('Ошибка создания заказа: ' + err.message);
+        errEl.textContent = err.message || 'Ошибка создания заказа';
+      } finally {
+        btn.disabled = false;
       }
     }
 

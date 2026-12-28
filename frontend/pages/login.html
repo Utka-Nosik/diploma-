@@ -30,7 +30,6 @@
     .auth-tab.active {
       background: var(--surface);
       color: var(--primary);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
     .auth-alert {
       display: none;
@@ -50,6 +49,39 @@
       background: #f0fdf4;
       color: #15803d;
       border: 1px solid #bbf7d0;
+    }
+    .demo-accounts {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .demo-accounts-title {
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+    .demo-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .demo-chip {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .demo-chip:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
     }
   </style>
 </head>
@@ -95,6 +127,7 @@
               id="login-identifier"
               class="form-input"
               placeholder="Введите логин или email"
+              autocomplete="username"
               required
             >
           </div>
@@ -106,6 +139,7 @@
               id="login-password"
               class="form-input"
               placeholder="Введите свой пароль"
+              autocomplete="current-password"
               required
             >
           </div>
@@ -113,6 +147,15 @@
           <button type="submit" class="btn btn-login" id="login-submit">
             Вход
           </button>
+
+          <div class="demo-accounts">
+            <div class="demo-accounts-title">Быстрый вход в демо-аккаунт (пароль: demo1234):</div>
+            <div class="demo-btns">
+              <button type="button" class="demo-chip" onclick="fillDemo('Mikudasu')">Mikudasu (Художник)</button>
+              <button type="button" class="demo-chip" onclick="fillDemo('Bakdaulet_Client')">Bakdaulet (Заказчик)</button>
+              <button type="button" class="demo-chip" onclick="fillDemo('Botagoz_Moderator')">Botagoz (Модератор)</button>
+            </div>
+          </div>
         </form>
 
         <!-- Форма регистрации -->
@@ -124,6 +167,9 @@
               id="reg-username"
               class="form-input"
               placeholder="Например, AigerimArt"
+              pattern="[A-Za-z0-9_-]{3,32}"
+              title="От 3 до 32 символов: латиница, цифры, _ или -"
+              autocomplete="username"
               required
             >
           </div>
@@ -135,6 +181,7 @@
               id="reg-email"
               class="form-input"
               placeholder="name@example.com"
+              autocomplete="email"
               required
             >
           </div>
@@ -155,6 +202,7 @@
               class="form-input"
               placeholder="Придумайте надёжный пароль"
               minlength="6"
+              autocomplete="new-password"
               required
             >
           </div>
@@ -169,7 +217,7 @@
         </div>
 
         <a href="/index.html" class="btn-sso">
-          Перейти в галерею (демо-просмотр)
+          Перейти в галерею без входа
         </a>
 
       </div>
@@ -195,6 +243,10 @@
     const alertBox = document.getElementById('auth-alert');
     const loginForm = document.getElementById('login-form');
     const registerForm = document.getElementById('register-form');
+    const nextUrlRaw = new URLSearchParams(window.location.search).get('next');
+    const nextUrl = (nextUrlRaw && nextUrlRaw.startsWith('/') && !nextUrlRaw.startsWith('//'))
+      ? nextUrlRaw
+      : '/index.html';
 
     function showAlert(message, type = 'error') {
       alertBox.textContent = message;
@@ -219,6 +271,12 @@
         : 'Регистрация в системе ArtEX';
     }
 
+    function fillDemo(username) {
+      switchMode('login');
+      document.getElementById('login-identifier').value = username;
+      document.getElementById('login-password').value = 'demo1234';
+    }
+
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearAlert();
@@ -231,7 +289,7 @@
         const res = await ArtEX_API.auth.login(identifier, password);
         ArtEX_Auth.setCurrentUser(res.user, res.token);
         showAlert('Вход выполнен! Перенаправление...', 'success');
-        setTimeout(() => { window.location.href = '/index.html'; }, 500);
+        setTimeout(() => { window.location.href = nextUrl; }, 350);
       } catch (err) {
         showAlert(err.message || 'Ошибка входа');
       } finally {
@@ -254,13 +312,23 @@
         const res = await ArtEX_API.auth.register({ username, email, role, password });
         ArtEX_Auth.setCurrentUser(res.user, res.token);
         showAlert('Аккаунт создан! Перенаправление...', 'success');
-        setTimeout(() => { window.location.href = '/index.html'; }, 500);
+        setTimeout(() => { window.location.href = nextUrl; }, 350);
       } catch (err) {
         showAlert(err.message || 'Ошибка регистрации');
       } finally {
         btn.disabled = false;
       }
     });
+
+    // If already authenticated with a valid token, inform user or let them switch
+    (async () => {
+      if (ArtEX_Auth.getToken()) {
+        const me = await ArtEX_Auth.refreshMe();
+        if (me) {
+          showAlert(`Вы уже вошли как ${me.username} (${me.role}). Можете перейти в галерею или войти в другой аккаунт.`, 'success');
+        }
+      }
+    })();
   </script>
   <script>
     (() => {
