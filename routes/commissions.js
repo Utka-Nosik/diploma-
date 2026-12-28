@@ -1,16 +1,100 @@
 const express = require('express');
 const router = express.Router();
 const store = require('../data/store');
+const { authenticateToken } = require('../middleware/auth');
+
+const ALLOWED_STATUSES = [
+  'requested',
+  'accepted',
+  'payment_held',
+  'in_progress',
+  'delivered',
+  'completed',
+  'disputed',
+  'cancelled'
+];
+
+/**
+ * Directed Escrow State Machine:
+ * transitionMap[fromStatus][toStatus] = allowed participant roles ('artist' | 'client' | 'moderator')
+ */
+const TRANSITION_RULES = {
+  requested: {
+    accepted: ['artist', 'moderator'],
+    cancelled: ['client', 'artist', 'moderator']
+  },
+  accepted: {
+    payment_held: ['client', 'moderator'],
+    cancelled: ['client', 'artist', 'moderator']
+  },
+  payment_held: {
+    in_progress: ['artist', 'moderator'],
+    disputed: ['client', 'artist', 'moderator'],
+    cancelled: ['moderator']
+  },
+  in_progress: {
+    delivered: ['artist', 'moderator'],
+    disputed: ['client', 'artist', 'moderator']
+  },
+  delivered: {
+    completed: ['client', 'moderator'],
+    in_progress: ['client', 'moderator'],
+    disputed: ['client', 'artist', 'moderator']
+  },
+  disputed: {
+    completed: ['moderator'],
+    cancelled: ['moderator'],
+    in_progress: ['moderator']
+  },
+  completed: {},
+  cancelled: {}
+};
+
+const STATUS_LABELS = {
+  accepted: 'Художник принял заказ. Следующий шаг: заказчик замораживает оплату в ArtEX Escrow.',
+  payment_held: '🛡️ Оплата заморожена в ArtEX Escrow! Средства защищены, художник может приступать к работе.',
+  in_progress: '🎨 Заказ переведён в статус «В работе».',
+  delivered: '📤 Художник сдал работу на проверку заказчику.',
+  completed: '🎉 Заказчик подтвердил приёмку! Средства переведены художнику. Сделка успешно завершена.',
+  disputed: '⚠️ Открыт спор. Средства заморожены до проверки переписки и файлов модератором ArtEX.',
+  cancelled: '❌ Сделка отменена.'
+};
+
+function getParticipantRoles(commission, user) {
+  const roles = [];
+  if (user.id === commission.artistId) roles.push('artist');
+  if (user.id === commission.clientId) roles.push('client');
+  if (user.role === 'moderator') roles.push('moderator');
+  return roles;
+}
+
+function getAllowedNextStatuses(commission, user) {
+  const fromRules = TRANSITION_RULES[commission.status] || {};
+  const userRoles = getParticipantRoles(commission, user);
+  return Object.entries(fromRules)
+    .filter(([, allowedRoles]) => userRoles.some(r => allowedRoles.includes(r)))
+    .map(([nextStatus]) => nextStatus);
+}
+
+function isSafeUrl(url) {
+  if (typeof url !== 'string' || !url.trim()) return false;
+  const trimmed = url.trim();
+  return /^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith('/assets/');
+}
 
 /**
  * GET /api/commissions
- * Query: ?userId=...&status=...
+ * Authenticated users see their own commissions; moderators see all (optional ?userId=&status=)
  */
-router.get('/', async (req, res, next) => {
+router.get('/', authenticateToken, async (req, res, next) => {
   try {
     const { userId, status } = req.query;
-    const list = await store.getCommissions({ userId, status });
-    res.json(list);
+    const filterUserId = req.user.role === 'moderator' ? (userId || undefined) : req.user.id;
+    const list = await store.getCommissions({ userId: filterUserId, status });
+    res.json(list.map(c => ({
+      ...c,
+      allowedActions: getAllowedNextStatuses(c, req.user)
+    })));
   } catch (err) {
     next(err);
   }
@@ -19,13 +103,20 @@ router.get('/', async (req, res, next) => {
 /**
  * GET /api/commissions/:id
  */
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', authenticateToken, async (req, res, next) => {
   try {
     const commission = await store.getCommissionById(req.params.id);
     if (!commission) {
-      return res.status(404).json({ error: "Commission order not found" });
+      return res.status(404).json({ error: 'Сделка не найдена' });
     }
-    res.json(commission);
+    const roles = getParticipantRoles(commission, req.user);
+    if (roles.length === 0) {
+      return res.status(403).json({ error: 'Нет доступа к чужой сделке' });
+    }
+    res.json({
+      ...commission,
+      allowedActions: getAllowedNextStatuses(commission, req.user)
+    });
   } catch (err) {
     next(err);
   }
@@ -33,45 +124,60 @@ router.get('/:id', async (req, res, next) => {
 
 /**
  * POST /api/commissions
- * Create a new commission request
- * Body: { title, description, artistId, clientId, price, deadline }
+ * Create a new commission request as the authenticated client
+ * Body: { title, description, artistId, price, deadline }
  */
-router.post('/', async (req, res, next) => {
+router.post('/', authenticateToken, async (req, res, next) => {
   try {
-    const { title, description, artistId, clientId = 'u_bakdaulet', price, deadline } = req.body;
+    const { title, description, artistId, price, deadline } = req.body || {};
+    const cleanTitle = typeof title === 'string' ? title.trim() : '';
+    const numericPrice = Number(price);
 
-    if (!title || !artistId || !price) {
-      return res.status(400).json({ error: "Title, artistId and price are required" });
+    if (!cleanTitle || cleanTitle.length > 160) {
+      return res.status(400).json({ error: 'Укажите название заказа (до 160 символов)' });
+    }
+    if (!artistId) {
+      return res.status(400).json({ error: 'Выберите художника для заказа' });
+    }
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0 || numericPrice > 50000000) {
+      return res.status(400).json({ error: 'Укажите корректный бюджет сделки больше 0 KZT' });
     }
 
     const artist = await store.getUserById(artistId);
-    const client = await store.getUserById(clientId);
-
     if (!artist) {
-      return res.status(404).json({ error: "Artist not found" });
+      return res.status(404).json({ error: 'Художник не найден' });
+    }
+    if (artist.id === req.user.id) {
+      return res.status(400).json({ error: 'Нельзя оформить заказ у самого себя' });
     }
 
     const newComm = await store.createCommission({
-      title,
-      description: description || "",
+      title: cleanTitle,
+      description: typeof description === 'string' ? description.trim().slice(0, 1500) : '',
       artistId: artist.id,
       artistName: artist.username,
-      clientId: client ? client.id : clientId,
-      clientName: client ? client.username : "Client",
-      price: Number(price),
-      currency: "KZT",
-      deadline: deadline || "Flexible"
+      clientId: req.user.id,
+      clientName: req.user.username,
+      price: Math.round(numericPrice),
+      currency: 'KZT',
+      deadline: typeof deadline === 'string' && deadline.trim() ? deadline.trim().slice(0, 60) : 'Договорной'
     });
 
-    // Automatically initiate a chat thread for this commission deal
-    const chatId = `chat_${newComm.id}`;
-    await store.addMessage(chatId, {
-      senderId: "system",
-      senderName: "ArtEX Validator",
-      text: `🛡️ New commission deal initiated: "${title}" for ${price.toLocaleString()} KZT. Awaiting artist acceptance.`
+    // Ensure commission-linked chat exists with both participants and post initial Validator audit log
+    const chat = await store.ensureCommissionChat(newComm);
+    await store.addMessage(chat.id, {
+      senderId: 'system',
+      senderName: 'ArtEX Validator',
+      text: `🛡️ Создана новая сделка «${cleanTitle}» на сумму ${Math.round(numericPrice).toLocaleString()} KZT. Ожидаем подтверждения от художника @${artist.username}.`
+    }, {
+      commissionId: newComm.id,
+      participants: [artist.id, req.user.id]
     });
 
-    res.status(201).json(newComm);
+    res.status(201).json({
+      ...newComm,
+      allowedActions: getAllowedNextStatuses(newComm, req.user)
+    });
   } catch (err) {
     next(err);
   }
@@ -79,54 +185,65 @@ router.post('/', async (req, res, next) => {
 
 /**
  * PATCH /api/commissions/:id/status
- * Transition state: requested -> accepted -> payment_held -> in_progress -> delivered -> completed | disputed
+ * Directed Escrow State Machine with role-based participant enforcement
  */
-router.patch('/:id/status', async (req, res, next) => {
+router.patch('/:id/status', authenticateToken, async (req, res, next) => {
   try {
-    const { status, note } = req.body;
-    const allowedStatuses = [
-      'requested',
-      'accepted',
-      'payment_held',
-      'in_progress',
-      'delivered',
-      'completed',
-      'disputed',
-      'cancelled'
-    ];
+    const { status, note } = req.body || {};
 
-    if (!allowedStatuses.includes(status)) {
-      return res.status(400).json({ 
-        error: `Invalid status. Must be one of: ${allowedStatuses.join(', ')}` 
+    if (!ALLOWED_STATUSES.includes(status)) {
+      return res.status(400).json({
+        error: `Некорректный статус. Допустимые значения: ${ALLOWED_STATUSES.join(', ')}`
       });
     }
 
-    const updated = await store.updateCommissionStatus(req.params.id, status, { note });
-    if (!updated) {
-      return res.status(404).json({ error: "Commission not found" });
+    const commission = await store.getCommissionById(req.params.id);
+    if (!commission) {
+      return res.status(404).json({ error: 'Сделка не найдена' });
     }
 
-    // Also post an automated notification to chat if chat exists
-    const chatId = `chat_${updated.id}`;
-    const statusLabels = {
-      accepted: "Artist accepted the commission brief. Next step: client locks funds in Escrow.",
-      payment_held: "🛡️ Payment secured in ArtEX Escrow Validator! Funds are safe; artist can start working.",
-      in_progress: "Artist marked status as 'In Progress'.",
-      delivered: "Artist submitted work for client review.",
-      completed: "🎉 Client confirmed delivery! Funds released to the artist. Deal completed safely.",
-      disputed: "⚠️ Dispute raised. An ArtEX moderator has been alerted to review files and chat log.",
-      cancelled: "Commission cancelled."
-    };
+    const userRoles = getParticipantRoles(commission, req.user);
+    if (userRoles.length === 0) {
+      return res.status(403).json({ error: 'Нет прав на изменение чужой сделки' });
+    }
 
-    if (statusLabels[status]) {
-      await store.addMessage(chatId, {
-        senderId: "system",
-        senderName: "ArtEX Validator",
-        text: statusLabels[status]
+    const fromRules = TRANSITION_RULES[commission.status] || {};
+    const requiredRoles = fromRules[status];
+
+    if (!requiredRoles) {
+      return res.status(400).json({
+        error: `Переход из статуса «${commission.status}» в «${status}» запрещён правилами ArtEX Escrow`
       });
     }
 
-    res.json(updated);
+    const hasRolePermission = userRoles.some(r => requiredRoles.includes(r));
+    if (!hasRolePermission) {
+      return res.status(403).json({
+        error: `Недостаточно прав: переход «${commission.status} → ${status}» доступен только для роли: ${requiredRoles.join(', ')}`
+      });
+    }
+
+    const updated = await store.updateCommissionStatus(commission.id, status, {
+      note: typeof note === 'string' && note.trim() ? note.trim().slice(0, 300) : undefined
+    });
+
+    const chat = await store.ensureCommissionChat(updated);
+    if (STATUS_LABELS[status]) {
+      const actorNote = typeof note === 'string' && note.trim() ? ` (${note.trim().slice(0, 200)})` : '';
+      await store.addMessage(chat.id, {
+        senderId: 'system',
+        senderName: 'ArtEX Validator',
+        text: `${STATUS_LABELS[status]}${actorNote}`
+      }, {
+        commissionId: updated.id,
+        participants: [updated.artistId, updated.clientId]
+      });
+    }
+
+    res.json({
+      ...updated,
+      allowedActions: getAllowedNextStatuses(updated, req.user)
+    });
   } catch (err) {
     next(err);
   }
@@ -134,22 +251,51 @@ router.patch('/:id/status', async (req, res, next) => {
 
 /**
  * POST /api/commissions/:id/deliver
- * Artist submits draft/final deliverable
+ * Artist submits draft/final deliverable preview
  */
-router.post('/:id/deliver', async (req, res, next) => {
+router.post('/:id/deliver', authenticateToken, async (req, res, next) => {
   try {
-    const { previewUrl, comment } = req.body;
+    const { previewUrl, comment } = req.body || {};
 
-    if (!previewUrl) {
-      return res.status(400).json({ error: "previewUrl is required" });
+    if (!isSafeUrl(previewUrl)) {
+      return res.status(400).json({ error: 'Укажите корректную ссылку на превью (http:// или https://)' });
     }
 
-    const updated = await store.submitDelivery(req.params.id, { previewUrl, comment });
-    if (!updated) {
-      return res.status(404).json({ error: "Commission not found" });
+    const commission = await store.getCommissionById(req.params.id);
+    if (!commission) {
+      return res.status(404).json({ error: 'Сделка не найдена' });
     }
 
-    res.json(updated);
+    if (req.user.id !== commission.artistId && req.user.role !== 'moderator') {
+      return res.status(403).json({ error: 'Сдавать результат работы может только исполнитель сделки' });
+    }
+
+    if (!['in_progress', 'delivered'].includes(commission.status)) {
+      return res.status(400).json({
+        error: `Сдать работу можно только в статусе «in_progress» (текущий статус: ${commission.status})`
+      });
+    }
+
+    const cleanComment = typeof comment === 'string' ? comment.trim().slice(0, 1000) : '';
+    const updated = await store.submitDelivery(commission.id, {
+      previewUrl: previewUrl.trim(),
+      comment: cleanComment
+    });
+
+    const chat = await store.ensureCommissionChat(updated);
+    await store.addMessage(chat.id, {
+      senderId: 'system',
+      senderName: 'ArtEX Validator',
+      text: `📤 Художник @${updated.artistName} сдал превью работы на проверку.${cleanComment ? ` Комментарий: «${cleanComment}»` : ''}`
+    }, {
+      commissionId: updated.id,
+      participants: [updated.artistId, updated.clientId]
+    });
+
+    res.json({
+      ...updated,
+      allowedActions: getAllowedNextStatuses(updated, req.user)
+    });
   } catch (err) {
     next(err);
   }
