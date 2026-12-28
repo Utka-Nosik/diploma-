@@ -13,6 +13,17 @@ const ArtworkSchema = new mongoose.Schema({
   currency: { type: String, default: 'KZT' },
   likesCount: { type: Number, default: 0 },
   likedBy: [{ type: String }],
+  blockchain: {
+    priceEth: { type: String, default: null },
+    isSold: { type: Boolean, default: false },
+    ownerId: { type: String, default: null },
+    ownerUsername: { type: String, default: null },
+    ownerWallet: { type: String, default: null },
+    txHash: { type: String, default: null },
+    chainId: { type: Number, default: null },
+    contractAddress: { type: String, default: null },
+    purchasedAt: { type: String, default: null }
+  },
   createdAt: { type: String }
 }, { timestamps: true });
 

@@ -2,12 +2,15 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { ethers } = require('ethers');
 
 // Ensure deterministic offline test mode with an explicit JWT secret
 delete process.env.MONGODB_URI;
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'artex_test_secret_key_2026';
 
 const app = require('../server');
+const web3Router = require('../routes/web3');
+const { ARTEX_MARKETPLACE_ABI } = require('../config/web3');
 
 const DB_PATH = path.join(__dirname, '..', 'data', 'db.json');
 let originalDbBackup = null;
@@ -488,5 +491,176 @@ describe('ArtEX Backend & Security Verification Suite', () => {
     assert.equal(msgRes.status, 201);
     assert.equal(msgRes.body.senderId, clientUserId, 'Server must enforce senderId from JWT');
     assert.equal(msgRes.body.text, 'Thank you, artwork received and approved!');
+  });
+
+  it('7. Web3 MetaMask linking verifies personal_sign signatures and verifies on-chain ArtEXMarketplace purchases with anti-replay', async () => {
+    const cfgRes = await api('/api/web3/config');
+    assert.equal(cfgRes.status, 200);
+    assert.equal(cfgRes.body.chainId, 11155111);
+    assert.ok(Array.isArray(cfgRes.body.abi) && cfgRes.body.abi.length >= 4);
+
+    // Real cryptographic wallets for artist and buyer
+    const artistWallet = ethers.Wallet.createRandom();
+    const buyerWallet = ethers.Wallet.createRandom();
+    const fakeContractAddr = ethers.Wallet.createRandom().address;
+
+    // Artist links wallet: wrong signer rejected (401), real signature accepted (200)
+    const artistNonce = await api('/api/web3/nonce', { headers: authHeader(artistToken) });
+    assert.equal(artistNonce.status, 200);
+    assert.ok(artistNonce.body.message);
+
+    const wrongSig = await buyerWallet.signMessage(artistNonce.body.message);
+    const badLink = await api('/api/web3/wallet/link', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ address: artistWallet.address, signature: wrongSig })
+    });
+    assert.equal(badLink.status, 401);
+
+    const validArtistSig = await artistWallet.signMessage(artistNonce.body.message);
+    const okArtistLink = await api('/api/web3/wallet/link', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ address: artistWallet.address, signature: validArtistSig })
+    });
+    assert.equal(okArtistLink.status, 200);
+    assert.equal(okArtistLink.body.walletAddress, artistWallet.address);
+
+    // Buyer cannot steal artist's already-linked wallet (409)
+    const buyerNonce1 = await api('/api/web3/nonce', { headers: authHeader(clientToken) });
+    const stolenSig = await artistWallet.signMessage(buyerNonce1.body.message);
+    const dupWallet = await api('/api/web3/wallet/link', {
+      method: 'POST',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ address: artistWallet.address, signature: stolenSig })
+    });
+    assert.equal(dupWallet.status, 409);
+
+    // Buyer links their own wallet
+    const buyerNonce2 = await api('/api/web3/nonce', { headers: authHeader(clientToken) });
+    const buyerSig = await buyerWallet.signMessage(buyerNonce2.body.message);
+    const okBuyerLink = await api('/api/web3/wallet/link', {
+      method: 'POST',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ address: buyerWallet.address, signature: buyerSig })
+    });
+    assert.equal(okBuyerLink.status, 200);
+
+    // Create two artworks by artist
+    const art1Res = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        title: 'Web3 On-Chain Artwork #1',
+        imageUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=800&q=80',
+        price: 50000,
+        priceEth: '0.005'
+      })
+    });
+    assert.equal(art1Res.status, 201);
+    const art1Id = art1Res.body.id;
+
+    const art2Res = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        title: 'Web3 On-Chain Artwork #2',
+        imageUrl: 'https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=800&q=80',
+        price: 50000,
+        priceEth: '0.005'
+      })
+    });
+    assert.equal(art2Res.status, 201);
+    const art2Id = art2Res.body.id;
+
+    // Enable contract verification mode and mock Sepolia RPC receipt with real ABI-encoded ArtworkPurchased log
+    const prevContractEnv = process.env.WEB3_CONTRACT_ADDRESS;
+    process.env.WEB3_CONTRACT_ADDRESS = fakeContractAddr;
+
+    const iface = new ethers.Interface(ARTEX_MARKETPLACE_ABI);
+    const priceWei = ethers.parseEther('0.005');
+    const feeWei = (priceWei * 500n) / 10000n;
+    const encodedLog = iface.encodeEventLog(
+      iface.getEvent('ArtworkPurchased'),
+      [
+        ethers.keccak256(ethers.toUtf8Bytes(art1Id)),
+        art1Id,
+        artistWallet.address,
+        buyerWallet.address,
+        priceWei,
+        feeWei,
+        Math.floor(Date.now() / 1000)
+      ]
+    );
+
+    const mockTxHash = '0x' + 'a1'.repeat(32);
+    web3Router._setTxFetcher(async () => ({
+      tx: {
+        hash: mockTxHash,
+        from: buyerWallet.address,
+        to: fakeContractAddr,
+        value: priceWei
+      },
+      receipt: {
+        status: 1,
+        logs: [{
+          address: fakeContractAddr,
+          topics: encodedLog.topics,
+          data: encodedLog.data
+        }]
+      }
+    }));
+
+    try {
+      // Artist cannot buy own artwork (400)
+      const selfBuy = await api(`/api/web3/artworks/${art1Id}/verify-purchase`, {
+        method: 'POST',
+        headers: authHeader(artistToken),
+        body: JSON.stringify({ txHash: mockTxHash })
+      });
+      assert.equal(selfBuy.status, 400);
+
+      // Buyer verifies confirmed smart-contract purchase (200)
+      const verifyOk = await api(`/api/web3/artworks/${art1Id}/verify-purchase`, {
+        method: 'POST',
+        headers: authHeader(clientToken),
+        body: JSON.stringify({ txHash: mockTxHash })
+      });
+      assert.equal(verifyOk.status, 200);
+      assert.equal(verifyOk.body.artwork.blockchain.isSold, true);
+      assert.equal(verifyOk.body.artwork.blockchain.ownerId, clientUserId);
+      assert.equal(verifyOk.body.artwork.blockchain.ownerWallet, buyerWallet.address);
+      assert.equal(verifyOk.body.artwork.blockchain.txHash, mockTxHash);
+      assert.match(verifyOk.body.explorerTxUrl, /sepolia\.etherscan\.io\/tx\/0x/);
+
+      // Buying already-sold artwork fails (409)
+      const buyAgain = await api(`/api/web3/artworks/${art1Id}/verify-purchase`, {
+        method: 'POST',
+        headers: authHeader(clientToken),
+        body: JSON.stringify({ txHash: '0x' + 'b2'.repeat(32) })
+      });
+      assert.equal(buyAgain.status, 409);
+
+      // Anti-replay: reusing same txHash for another artwork fails (409)
+      const replayAttempt = await api(`/api/web3/artworks/${art2Id}/verify-purchase`, {
+        method: 'POST',
+        headers: authHeader(clientToken),
+        body: JSON.stringify({ txHash: mockTxHash })
+      });
+      assert.equal(replayAttempt.status, 409);
+
+      // Sold on-chain artwork cannot be deleted (409)
+      const delSold = await api(`/api/artworks/${art1Id}`, {
+        method: 'DELETE',
+        headers: authHeader(artistToken)
+      });
+      assert.equal(delSold.status, 409);
+    } finally {
+      if (prevContractEnv === undefined) {
+        delete process.env.WEB3_CONTRACT_ADDRESS;
+      } else {
+        process.env.WEB3_CONTRACT_ADDRESS = prevContractEnv;
+      }
+    }
   });
 });

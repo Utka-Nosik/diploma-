@@ -10,6 +10,7 @@ const UserSchema = new mongoose.Schema({
   bio: { type: String, default: '' },
   location: { type: String, default: 'Kazakhstan' },
   commissionStatus: { type: String, enum: ['open', 'closed', 'busy', null], default: 'open' },
+  walletAddress: { type: String, default: null },
   joined: { type: String },
   stats: {
     completedCommissions: { type: Number, default: 0 },

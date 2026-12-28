@@ -26,6 +26,7 @@ const INITIAL_DATA = {
       bio: "Digital illustrator & character designer from Almaty. Open for anime & cyberpunk commissions.",
       location: "Almaty, Kazakhstan",
       commissionStatus: "open",
+      walletAddress: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
       joined: "May 16, 2026",
       stats: {
         completedCommissions: 28,
@@ -50,6 +51,7 @@ const INITIAL_DATA = {
       bio: "Concept artist & visual storyteller. Specialised in environment art and Kazakh folklore themes.",
       location: "Astana, Kazakhstan",
       commissionStatus: "open",
+      walletAddress: "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
       joined: "October 10, 2026",
       stats: {
         completedCommissions: 14,
@@ -363,6 +365,22 @@ class Store {
     return this._sanitizeUser(found);
   }
 
+  async getUserByWallet(walletAddress) {
+    if (!walletAddress) return null;
+    const normalized = String(walletAddress).trim().toLowerCase();
+
+    if (isDbConnected()) {
+      return await User.findOne({
+        walletAddress: { $regex: new RegExp(`^${escapeRegex(normalized)}$`, 'i') }
+      }).select('-_id -__v -password').lean();
+    }
+
+    const found = this.data.users.find(u =>
+      u.walletAddress && u.walletAddress.toLowerCase() === normalized
+    );
+    return this._sanitizeUser(found);
+  }
+
   /**
    * Internal lookup for authentication only — includes hashed password.
    */
@@ -509,6 +527,35 @@ class Store {
       return await Artwork.findOne({ id }).select('-_id -__v').lean();
     }
     return this.data.artworks.find(a => a.id === id) || null;
+  }
+
+  async getArtworkByTxHash(txHash) {
+    if (!txHash) return null;
+    const normalized = String(txHash).trim().toLowerCase();
+    if (isDbConnected()) {
+      return await Artwork.findOne({
+        'blockchain.txHash': { $regex: new RegExp(`^${escapeRegex(normalized)}$`, 'i') }
+      }).select('-_id -__v').lean();
+    }
+    return this.data.artworks.find(a =>
+      a.blockchain && a.blockchain.txHash && a.blockchain.txHash.toLowerCase() === normalized
+    ) || null;
+  }
+
+  async recordArtworkPurchase(id, blockchainRecord) {
+    if (isDbConnected()) {
+      return await Artwork.findOneAndUpdate(
+        { id },
+        { $set: { blockchain: blockchainRecord } },
+        { new: true }
+      ).select('-_id -__v').lean();
+    }
+
+    const art = this.data.artworks.find(a => a.id === id);
+    if (!art) return null;
+    art.blockchain = { ...(art.blockchain || {}), ...blockchainRecord };
+    this._saveLocal();
+    return art;
   }
 
   async createArtwork(artworkData) {
