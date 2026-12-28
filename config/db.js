@@ -93,6 +93,15 @@ async function ensureDemoAccountPasswords() {
       },
       { $set: { password: DEMO_PASSWORD_HASH } }
     );
+    // Backfill default testnet Sepolia wallets for demo artists if unset
+    await User.updateOne(
+      { id: 'u_mikudasu', $or: [{ walletAddress: { $exists: false } }, { walletAddress: null }, { walletAddress: '' }] },
+      { $set: { walletAddress: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' } }
+    );
+    await User.updateOne(
+      { id: 'u_daniyal', $or: [{ walletAddress: { $exists: false } }, { walletAddress: null }, { walletAddress: '' }] },
+      { $set: { walletAddress: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC' } }
+    );
   } catch (err) {
     console.warn('[MongoDB] Не удалось обновить пароли демо-аккаунтов:', err.message);
   }

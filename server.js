@@ -9,6 +9,7 @@ const usersRoutes = require('./routes/users');
 const artworksRoutes = require('./routes/artworks');
 const commissionsRoutes = require('./routes/commissions');
 const chatsRoutes = require('./routes/chats');
+const web3Routes = require('./routes/web3');
 const store = require('./data/store');
 
 const app = express();
@@ -37,7 +38,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve static frontend files
+// Serve static frontend files + local ethers v6 browser bundle (zero CDN dependency)
+app.get('/vendor/ethers.umd.min.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'node_modules', 'ethers', 'dist', 'ethers.umd.min.js'));
+});
 app.use(express.static(path.join(__dirname, 'frontend')));
 
 // Health check
@@ -45,7 +49,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     app: 'ArtEX Platform Backend',
-    version: '1.3.0',
+    version: '1.4.0',
     database: isDbConnected() ? 'MongoDB Atlas (Connected)' : 'Local File Store (db.json)',
     timestamp: new Date().toISOString()
   });
@@ -76,6 +80,7 @@ app.use('/api/users', usersRoutes);
 app.use('/api/artworks', artworksRoutes);
 app.use('/api/commissions', commissionsRoutes);
 app.use('/api/chats', chatsRoutes);
+app.use('/api/web3', web3Routes);
 
 // Fallback 404 for unknown API routes
 app.use('/api', (req, res) => {
