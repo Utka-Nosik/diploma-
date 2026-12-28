@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "test": "node --test tests/mvp.test.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "compile:contract": "node scripts/compile-contract.js",
+    "deploy:sepolia": "node scripts/deploy-sepolia.js"
   },
   "keywords": [],
   "author": "",
@@ -19,5 +21,8 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.4"
+  },
+  "devDependencies": {
+    "solc": "^0.8.28"
   }
 }
