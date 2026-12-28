@@ -14,10 +14,18 @@ const store = require('./data/store');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Middleware
+// Basic security headers & middleware
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Request logger for clear terminal visibility
 app.use((req, res, next) => {
@@ -37,20 +45,21 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     app: 'ArtEX Platform Backend',
-    version: '1.2.0',
+    version: '1.3.0',
     database: isDbConnected() ? 'MongoDB Atlas (Connected)' : 'Local File Store (db.json)',
     timestamp: new Date().toISOString()
   });
 });
 
-// Legacy backward-compatible route for current frontend prototype
+// Legacy backward-compatible route for current frontend prototype (redacts password & email)
 app.get('/api/user/:id', async (req, res, next) => {
   try {
     const user = await store.getUserById(req.params.id);
     if (user) {
-      res.json(user);
+      const { email: _hidden, ...publicUser } = user;
+      res.json(publicUser);
     } else {
-      res.status(404).json({ error: "Пользователь не найден" });
+      res.status(404).json({ error: 'Пользователь не найден' });
     }
   } catch (err) {
     next(err);
@@ -75,8 +84,17 @@ app.use('/api', (req, res) => {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Некорректный формат JSON в теле запроса' });
+  }
+  if (err && err.name === 'ValidationError') {
+    return res.status(400).json({ error: 'Ошибка валидации данных', message: err.message });
+  }
+  if (err && err.code === 11000) {
+    return res.status(409).json({ error: 'Запись с такими уникальными данными уже существует' });
+  }
   console.error('[Server Error]', err);
-  res.status(500).json({
+  res.status(err.status || 500).json({
     error: 'Internal Server Error',
     message: err.message
   });
@@ -85,7 +103,6 @@ app.use((err, req, res, next) => {
 // Start server
 if (require.main === module) {
   (async () => {
-    // Attempt MongoDB connection if configured in .env
     await connectDB();
 
     app.listen(PORT, () => {

@@ -5,6 +5,8 @@ const store = require('../data/store');
 const { signToken, authenticateToken } = require('../middleware/auth');
 
 const BCRYPT_ROUNDS = 10;
+const USERNAME_RE = /^[a-zA-Z0-9_-]{3,32}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * POST /api/auth/register
@@ -12,7 +14,7 @@ const BCRYPT_ROUNDS = 10;
  */
 router.post('/register', async (req, res, next) => {
   try {
-    const { username, email, password, role = 'artist' } = req.body;
+    const { username, email, password, role = 'artist' } = req.body || {};
     const cleanUsername = typeof username === 'string' ? username.trim() : '';
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
@@ -20,8 +22,18 @@ router.post('/register', async (req, res, next) => {
       return res.status(400).json({ error: 'Укажите логин, email и пароль' });
     }
 
-    if (typeof password !== 'string' || password.length < 6) {
-      return res.status(400).json({ error: 'Пароль должен содержать минимум 6 символов' });
+    if (!USERNAME_RE.test(cleanUsername)) {
+      return res.status(400).json({
+        error: 'Логин должен содержать от 3 до 32 символов (латиница, цифры, _ или -)'
+      });
+    }
+
+    if (!EMAIL_RE.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Укажите корректный email' });
+    }
+
+    if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
+      return res.status(400).json({ error: 'Пароль должен содержать от 6 до 128 символов' });
     }
 
     const existingUser = await store.getUserById(cleanUsername);
@@ -42,7 +54,10 @@ router.post('/register', async (req, res, next) => {
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
       bio: safeRole === 'artist' ? 'Commission artist on ArtEX' : 'Art enthusiast and commissioner',
       location: 'Kazakhstan',
-      commissionStatus: safeRole === 'artist' ? 'open' : undefined
+      commissionStatus: safeRole === 'artist' ? 'open' : null,
+      pricing: safeRole === 'artist'
+        ? { sketch: 15000, halfBody: 35000, fullIllustration: 65000, currency: 'KZT' }
+        : undefined
     });
 
     const token = signToken(newUser);
@@ -62,7 +77,7 @@ router.post('/register', async (req, res, next) => {
  */
 router.post('/login', async (req, res, next) => {
   try {
-    const { identifier, password } = req.body;
+    const { identifier, password } = req.body || {};
     const cleanIdentifier = typeof identifier === 'string' ? identifier.trim() : '';
 
     if (!cleanIdentifier || !password) {
@@ -70,14 +85,8 @@ router.post('/login', async (req, res, next) => {
     }
 
     const authUser = await store.getUserForAuth(cleanIdentifier);
-    if (!authUser) {
+    if (!authUser || !authUser.password) {
       return res.status(401).json({ error: 'Неверный логин/email или пароль' });
-    }
-
-    if (!authUser.password) {
-      return res.status(401).json({
-        error: 'Для этого демо-аккаунта пароль не задан. Зарегистрируйте новый аккаунт.'
-      });
     }
 
     const isPasswordValid = await bcrypt.compare(String(password), authUser.password);
@@ -102,13 +111,38 @@ router.post('/login', async (req, res, next) => {
  * GET /api/auth/me
  * Returns the currently authenticated user based on Bearer JWT.
  */
-router.get('/me', authenticateToken, async (req, res, next) => {
+router.get('/me', authenticateToken, async (req, res) => {
+  return res.json(req.user);
+});
+
+/**
+ * PUT /api/auth/password
+ * Body: { currentPassword, newPassword }
+ */
+router.put('/password', authenticateToken, async (req, res, next) => {
   try {
-    const user = await store.getUserById(req.user.id);
-    if (!user) {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Укажите текущий и новый пароль' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 128) {
+      return res.status(400).json({ error: 'Новый пароль должен содержать от 6 до 128 символов' });
+    }
+
+    const authUser = await store.getUserForAuth(req.user.id);
+    if (!authUser || !authUser.password) {
       return res.status(404).json({ error: 'Пользователь не найден' });
     }
-    return res.json(user);
+
+    const ok = await bcrypt.compare(String(currentPassword), authUser.password);
+    if (!ok) {
+      return res.status(401).json({ error: 'Текущий пароль указан неверно' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await store.updateUserPassword(req.user.id, newHash);
+
+    return res.json({ message: 'Пароль успешно обновлён' });
   } catch (err) {
     next(err);
   }

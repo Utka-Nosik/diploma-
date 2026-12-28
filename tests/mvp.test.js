@@ -33,9 +33,17 @@ async function api(endpoint, options = {}) {
   return { status: res.status, body };
 }
 
-describe('ArtEX MVP Verification Suite (CLO1 & CLO3)', () => {
-  let registeredToken = '';
-  let registeredUserId = '';
+function authHeader(token) {
+  return { Authorization: `Bearer ${token}` };
+}
+
+describe('ArtEX Backend & Security Verification Suite', () => {
+  let artistToken = '';
+  let artistUserId = '';
+  let clientToken = '';
+  let clientUserId = '';
+  let modToken = '';
+  let outsiderToken = '';
   let createdArtworkId = '';
   let createdCommissionId = '';
 
@@ -61,106 +69,188 @@ describe('ArtEX MVP Verification Suite (CLO1 & CLO3)', () => {
     }
   });
 
-  it('MVP-6: GET /api/health returns 200 OK with application status and DB mode', async () => {
+  it('1. GET /api/health returns 200 OK and malformed JSON returns 400', async () => {
     const res = await api('/api/health');
     assert.equal(res.status, 200);
     assert.equal(res.body.status, 'ok');
     assert.match(res.body.app, /ArtEX/i);
     assert.ok(res.body.database);
+
+    const badJsonRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"broken_json": '
+    });
+    assert.equal(badJsonRes.status, 400);
   });
 
-  it('MVP-1: Auth registers a hashed user, blocks duplicates, logs in, rejects bad password, and resolves /api/auth/me', async () => {
-    const uniqueSuffix = Date.now();
-    const payload = {
-      username: `qa_artist_${uniqueSuffix}`,
-      email: `qa_${uniqueSuffix}@artex.kz`,
+  it('2. Auth validates inputs, registers hashed users, logs in demo accounts, and supports password change', async () => {
+    const suffix = Date.now();
+
+    // Bad email & short password rejected with 400
+    const badReg = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'ab', email: 'not-an-email', password: '123' })
+    });
+    assert.equal(badReg.status, 400);
+
+    // Register artist
+    const artistPayload = {
+      username: `qa_artist_${suffix}`,
+      email: `qa_artist_${suffix}@artex.kz`,
       password: 'SecurePassword123!',
       role: 'artist'
     };
-
-    const registerRes = await api('/api/auth/register', {
+    const regArtist = await api('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(artistPayload)
     });
-    assert.equal(registerRes.status, 201);
-    assert.ok(registerRes.body.token);
-    assert.equal(registerRes.body.user.username, payload.username);
-    assert.equal(registerRes.body.user.password, undefined, 'Password hash must never leak in API response');
+    assert.equal(regArtist.status, 201);
+    assert.ok(regArtist.body.token);
+    assert.equal(regArtist.body.user.password, undefined, 'Password hash must never leak');
+    artistToken = regArtist.body.token;
+    artistUserId = regArtist.body.user.id;
 
-    registeredToken = registerRes.body.token;
-    registeredUserId = registerRes.body.user.id;
-
-    // Duplicate registration should fail with 409
+    // Duplicate registration fails with 409
     const dupRes = await api('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(artistPayload)
     });
     assert.equal(dupRes.status, 409);
 
-    // Invalid password should fail with 401
-    const badLoginRes = await api('/api/auth/login', {
+    // Register client & outsider
+    const regClient = await api('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ identifier: payload.email, password: 'WrongPassword!' })
+      body: JSON.stringify({
+        username: `qa_client_${suffix}`,
+        email: `qa_client_${suffix}@artex.kz`,
+        password: 'ClientPassword123!',
+        role: 'client'
+      })
     });
-    assert.equal(badLoginRes.status, 401);
+    assert.equal(regClient.status, 201);
+    clientToken = regClient.body.token;
+    clientUserId = regClient.body.user.id;
 
-    // Valid login succeeds and issues JWT
-    const loginRes = await api('/api/auth/login', {
+    const regOutsider = await api('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ identifier: payload.email, password: payload.password })
+      body: JSON.stringify({
+        username: `qa_other_${suffix}`,
+        email: `qa_other_${suffix}@artex.kz`,
+        password: 'OtherPassword123!',
+        role: 'client'
+      })
     });
-    assert.equal(loginRes.status, 200);
-    assert.ok(loginRes.body.token);
+    assert.equal(regOutsider.status, 201);
+    outsiderToken = regOutsider.body.token;
 
-    // Authenticated /me resolves active user
-    const meRes = await api('/api/auth/me', {
-      headers: { Authorization: `Bearer ${registeredToken}` }
+    // Bad password login fails with 401
+    const badLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier: artistPayload.email, password: 'WrongPassword!' })
     });
+    assert.equal(badLogin.status, 401);
+
+    // Seeded demo accounts (Mikudasu & Botagoz_Moderator) can log in with demo1234
+    const demoArtistLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier: 'Mikudasu', password: 'demo1234' })
+    });
+    assert.equal(demoArtistLogin.status, 200);
+    assert.ok(demoArtistLogin.body.token);
+
+    const demoModLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier: 'Botagoz_Moderator', password: 'demo1234' })
+    });
+    assert.equal(demoModLogin.status, 200);
+    modToken = demoModLogin.body.token;
+
+    // /api/auth/me resolves current user
+    const meRes = await api('/api/auth/me', { headers: authHeader(artistToken) });
     assert.equal(meRes.status, 200);
-    assert.equal(meRes.body.id, registeredUserId);
+    assert.equal(meRes.body.id, artistUserId);
+
+    // Change password works and old password stops working
+    const pwRes = await api('/api/auth/password', {
+      method: 'PUT',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ currentPassword: 'SecurePassword123!', newPassword: 'NewSecurePassword456!' })
+    });
+    assert.equal(pwRes.status, 200);
+
+    const newLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier: artistPayload.email, password: 'NewSecurePassword456!' })
+    });
+    assert.equal(newLogin.status, 200);
   });
 
-  it('MVP-3: Users directory lists artists and PUT /api/users/:id enforces profile ownership', async () => {
-    const listRes = await api('/api/users?role=artist');
-    assert.equal(listRes.status, 200);
-    assert.ok(Array.isArray(listRes.body));
-    assert.ok(listRes.body.length >= 1);
+  it('3. Users directory hides private emails from guests and PUT /api/users/:id enforces ownership and validation', async () => {
+    const guestList = await api('/api/users?role=artist');
+    assert.equal(guestList.status, 200);
+    assert.ok(Array.isArray(guestList.body) && guestList.body.length >= 1);
+    assert.equal(guestList.body[0].email, undefined, 'Guest should not see private user emails');
+
+    // Owner sees their own email on profile GET
+    const selfProfile = await api(`/api/users/${artistUserId}`, { headers: authHeader(artistToken) });
+    assert.equal(selfProfile.status, 200);
+    assert.ok(selfProfile.body.email);
 
     // Unauthenticated update rejected with 401
-    const unauthRes = await api(`/api/users/${registeredUserId}`, {
+    const unauthRes = await api(`/api/users/${artistUserId}`, {
       method: 'PUT',
       body: JSON.stringify({ bio: 'Unauthorized edit' })
     });
     assert.equal(unauthRes.status, 401);
 
-    // Updating someone else's profile rejected with 403
+    // Cross-account update rejected with 403
     const forbiddenRes = await api('/api/users/u_mikudasu', {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${registeredToken}` },
+      headers: authHeader(artistToken),
       body: JSON.stringify({ bio: 'Attempted cross-account edit' })
     });
     assert.equal(forbiddenRes.status, 403);
 
-    // Owner update succeeds
-    const ownerRes = await api(`/api/users/${registeredUserId}`, {
+    // Invalid status/pricing rejected with 400
+    const badUpdate = await api(`/api/users/${artistUserId}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${registeredToken}` },
-      body: JSON.stringify({ bio: 'Verified QA portfolio bio', location: 'Almaty, Kazakhstan' })
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ commissionStatus: 'hacked', pricing: { sketch: -500 } })
+    });
+    assert.equal(badUpdate.status, 400);
+
+    // Valid owner update succeeds
+    const ownerRes = await api(`/api/users/${artistUserId}`, {
+      method: 'PUT',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        bio: 'Verified QA portfolio bio',
+        location: 'Almaty, Kazakhstan',
+        commissionStatus: 'busy',
+        pricing: { sketch: 18000, halfBody: 40000, fullIllustration: 75000 }
+      })
     });
     assert.equal(ownerRes.status, 200);
     assert.equal(ownerRes.body.bio, 'Verified QA portfolio bio');
+    assert.equal(ownerRes.body.pricing.sketch, 18000);
   });
 
-  it('MVP-2: Artworks can be listed, filtered, created, and liked', async () => {
-    const initialRes = await api('/api/artworks');
-    assert.equal(initialRes.status, 200);
-    assert.ok(Array.isArray(initialRes.body));
+  it('4. Artworks require auth for create/like/delete, support toggle likes, and enforce author ownership', async () => {
+    // Unauthenticated create rejected with 401
+    const unauthCreate = await api('/api/artworks', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'No Auth Art', imageUrl: 'https://example.com/a.jpg', price: 10000 })
+    });
+    assert.equal(unauthCreate.status, 401);
 
+    // Authenticated create binds artistId to req.user
     const createRes = await api('/api/artworks', {
       method: 'POST',
+      headers: authHeader(artistToken),
       body: JSON.stringify({
-        artistId: registeredUserId,
-        title: 'QA Test Cyberpunk Skyline',
+        artistId: 'u_mikudasu', // spoofed value must be ignored
+        title: 'QA Cyberpunk (Almaty) [v2]',
         description: 'Automated test artwork entry',
         category: 'Concept Art',
         tags: ['qa', 'cyberpunk'],
@@ -169,87 +259,234 @@ describe('ArtEX MVP Verification Suite (CLO1 & CLO3)', () => {
       })
     });
     assert.equal(createRes.status, 201);
-    assert.ok(createRes.body.id);
+    assert.equal(createRes.body.artistId, artistUserId, 'Artwork must belong to authenticated user');
     createdArtworkId = createRes.body.id;
 
-    const searchRes = await api('/api/artworks?search=Cyberpunk');
+    // Regex special characters in search do not crash
+    const searchRes = await api('/api/artworks?search=(Almaty)');
     assert.equal(searchRes.status, 200);
     assert.ok(searchRes.body.some((art) => art.id === createdArtworkId));
 
-    const likeRes = await api(`/api/artworks/${createdArtworkId}/like`, {
-      method: 'POST'
+    // Unauthenticated like rejected with 401
+    const unauthLike = await api(`/api/artworks/${createdArtworkId}/like`, { method: 'POST' });
+    assert.equal(unauthLike.status, 401);
+
+    // Toggle like (+1 then -1)
+    const likeOn = await api(`/api/artworks/${createdArtworkId}/like`, {
+      method: 'POST',
+      headers: authHeader(clientToken)
     });
-    assert.equal(likeRes.status, 200);
-    assert.equal(likeRes.body.likesCount, 1);
+    assert.equal(likeOn.status, 200);
+    assert.equal(likeOn.body.likesCount, 1);
+    assert.equal(likeOn.body.liked, true);
+
+    const likeOff = await api(`/api/artworks/${createdArtworkId}/like`, {
+      method: 'POST',
+      headers: authHeader(clientToken)
+    });
+    assert.equal(likeOff.status, 200);
+    assert.equal(likeOff.body.likesCount, 0);
+    assert.equal(likeOff.body.liked, false);
+
+    // Another user cannot delete artist's artwork (403)
+    const forbiddenDel = await api(`/api/artworks/${createdArtworkId}`, {
+      method: 'DELETE',
+      headers: authHeader(clientToken)
+    });
+    assert.equal(forbiddenDel.status, 403);
+
+    // Owner deletes artwork (200)
+    const ownerDel = await api(`/api/artworks/${createdArtworkId}`, {
+      method: 'DELETE',
+      headers: authHeader(artistToken)
+    });
+    assert.equal(ownerDel.status, 200);
   });
 
-  it('MVP-4 & MVP-5: Commission escrow lifecycle transitions cleanly and posts Validator audit messages to linked chat', async () => {
+  it('5. Commission Escrow State Machine enforces auth, directed transitions, participant roles, and Validator chat logs', async () => {
+    // Unauthenticated create rejected (401)
+    const unauthOrder = await api('/api/commissions', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Test', artistId: artistUserId, price: 25000 })
+    });
+    assert.equal(unauthOrder.status, 401);
+
+    // Self-order rejected (400)
+    const selfOrder = await api('/api/commissions', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ title: 'Self Order', artistId: artistUserId, price: 25000 })
+    });
+    assert.equal(selfOrder.status, 400);
+
+    // Client creates commission for artist
     const createRes = await api('/api/commissions', {
       method: 'POST',
+      headers: authHeader(clientToken),
       body: JSON.stringify({
         title: 'QA Character Portrait Commission',
-        description: 'Full-color bust portrait for Track B QA test',
-        artistId: 'u_mikudasu',
-        clientId: 'u_bakdaulet',
+        description: 'Full-color bust portrait',
+        artistId: artistUserId,
         price: 35000,
-        deadline: '2026-12-25'
+        deadline: '2026-12-30'
       })
     });
     assert.equal(createRes.status, 201);
     assert.equal(createRes.body.status, 'requested');
+    assert.equal(createRes.body.clientId, clientUserId);
     createdCommissionId = createRes.body.id;
 
-    // Invalid status transition rejected with 400
-    const badStatusRes = await api(`/api/commissions/${createdCommissionId}/status`, {
+    // Invalid status rejected (400)
+    const badStatus = await api(`/api/commissions/${createdCommissionId}/status`, {
       method: 'PATCH',
+      headers: authHeader(artistToken),
       body: JSON.stringify({ status: 'invalid_state' })
     });
-    assert.equal(badStatusRes.status, 400);
+    assert.equal(badStatus.status, 400);
 
-    // Walk full escrow lifecycle
-    for (const nextStatus of ['accepted', 'payment_held', 'in_progress']) {
-      const stepRes = await api(`/api/commissions/${createdCommissionId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: nextStatus })
-      });
-      assert.equal(stepRes.status, 200);
-      assert.equal(stepRes.body.status, nextStatus);
-    }
+    // Illegal jump requested -> completed rejected (400)
+    const illegalJump = await api(`/api/commissions/${createdCommissionId}/status`, {
+      method: 'PATCH',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ status: 'completed' })
+    });
+    assert.equal(illegalJump.status, 400);
 
-    // Submit delivery preview
+    // Wrong role: client cannot accept on behalf of artist (403)
+    const clientAccept = await api(`/api/commissions/${createdCommissionId}/status`, {
+      method: 'PATCH',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ status: 'accepted' })
+    });
+    assert.equal(clientAccept.status, 403);
+
+    // Outsider cannot view or modify commission (403)
+    const outsiderGet = await api(`/api/commissions/${createdCommissionId}`, {
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(outsiderGet.status, 403);
+
+    // Step 1: Artist accepts
+    const stepAccepted = await api(`/api/commissions/${createdCommissionId}/status`, {
+      method: 'PATCH',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ status: 'accepted' })
+    });
+    assert.equal(stepAccepted.status, 200);
+    assert.equal(stepAccepted.body.status, 'accepted');
+
+    // Wrong role: artist cannot lock client's escrow payment (403)
+    const artistHold = await api(`/api/commissions/${createdCommissionId}/status`, {
+      method: 'PATCH',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ status: 'payment_held' })
+    });
+    assert.equal(artistHold.status, 403);
+
+    // Step 2: Client locks payment in Escrow
+    const stepHeld = await api(`/api/commissions/${createdCommissionId}/status`, {
+      method: 'PATCH',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ status: 'payment_held' })
+    });
+    assert.equal(stepHeld.status, 200);
+    assert.equal(stepHeld.body.escrowValidator.isHeld, true);
+
+    // Step 3: Artist starts work
+    const stepProgress = await api(`/api/commissions/${createdCommissionId}/status`, {
+      method: 'PATCH',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ status: 'in_progress' })
+    });
+    assert.equal(stepProgress.status, 200);
+
+    // Step 4: Artist submits delivery preview
     const deliverRes = await api(`/api/commissions/${createdCommissionId}/deliver`, {
       method: 'POST',
+      headers: authHeader(artistToken),
       body: JSON.stringify({
         previewUrl: 'https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=800&q=80',
-        comment: 'Final preview ready for client approval'
+        comment: 'Final preview ready for approval'
       })
     });
     assert.equal(deliverRes.status, 200);
     assert.equal(deliverRes.body.status, 'delivered');
 
-    // Complete commission (release escrow funds)
-    const completeRes = await api(`/api/commissions/${createdCommissionId}/status`, {
+    // Step 5: Client completes commission & releases escrow funds
+    const stepCompleted = await api(`/api/commissions/${createdCommissionId}/status`, {
       method: 'PATCH',
+      headers: authHeader(clientToken),
       body: JSON.stringify({ status: 'completed' })
     });
-    assert.equal(completeRes.status, 200);
-    assert.equal(completeRes.body.status, 'completed');
+    assert.equal(stepCompleted.status, 200);
+    assert.equal(stepCompleted.body.escrowValidator.isHeld, false);
 
-    // Verify linked commission chat exists with ArtEX Validator audit messages and accepts user messages
+    // Terminal state cannot transition further (400)
+    const afterComplete = await api(`/api/commissions/${createdCommissionId}/status`, {
+      method: 'PATCH',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ status: 'disputed' })
+    });
+    assert.equal(afterComplete.status, 400);
+  });
+
+  it('6. Dispute resolution requires moderator role and chats enforce participant privacy and anti-spoofing', async () => {
+    // Create a second deal and escalate to dispute
+    const c2 = await api('/api/commissions', {
+      method: 'POST',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ title: 'Dispute Test Deal', artistId: artistUserId, price: 20000 })
+    });
+    const cid = c2.body.id;
+
+    await api(`/api/commissions/${cid}/status`, { method: 'PATCH', headers: authHeader(artistToken), body: JSON.stringify({ status: 'accepted' }) });
+    await api(`/api/commissions/${cid}/status`, { method: 'PATCH', headers: authHeader(clientToken), body: JSON.stringify({ status: 'payment_held' }) });
+    await api(`/api/commissions/${cid}/status`, { method: 'PATCH', headers: authHeader(clientToken), body: JSON.stringify({ status: 'disputed', note: 'Need review' }) });
+
+    // Client cannot resolve their own dispute (403)
+    const clientResolve = await api(`/api/commissions/${cid}/status`, {
+      method: 'PATCH',
+      headers: authHeader(clientToken),
+      body: JSON.stringify({ status: 'cancelled' })
+    });
+    assert.equal(clientResolve.status, 403);
+
+    // Moderator resolves dispute (200)
+    const modResolve = await api(`/api/commissions/${cid}/status`, {
+      method: 'PATCH',
+      headers: authHeader(modToken),
+      body: JSON.stringify({ status: 'cancelled', note: 'Refunded by moderator' })
+    });
+    assert.equal(modResolve.status, 200);
+    assert.equal(modResolve.body.status, 'cancelled');
+
+    // Chat security: unauthenticated (401), outsider (403), participant (200/201 with verified senderId)
     const chatId = `chat_${createdCommissionId}`;
-    const chatRes = await api(`/api/chats/${chatId}`);
-    assert.equal(chatRes.status, 200);
-    assert.ok(chatRes.body.messages.length >= 4, 'Expected automated ArtEX Validator audit messages in chat');
 
+    const unauthChat = await api(`/api/chats/${chatId}`);
+    assert.equal(unauthChat.status, 401);
+
+    const outsiderChat = await api(`/api/chats/${chatId}`, { headers: authHeader(outsiderToken) });
+    assert.equal(outsiderChat.status, 403);
+
+    const chatRes = await api(`/api/chats/${chatId}`, { headers: authHeader(clientToken) });
+    assert.equal(chatRes.status, 200);
+    assert.ok(chatRes.body.participants.includes(artistUserId));
+    assert.ok(chatRes.body.participants.includes(clientUserId));
+    assert.ok(chatRes.body.messages.length >= 5, 'Expected automated ArtEX Validator audit messages in chat');
+
+    // Participant sends message; spoofed senderId:"system" must be ignored
     const msgRes = await api(`/api/chats/${chatId}/messages`, {
       method: 'POST',
+      headers: authHeader(clientToken),
       body: JSON.stringify({
-        senderId: 'u_bakdaulet',
-        senderName: 'Bakdaulet_Client',
+        senderId: 'system',
+        senderName: 'Fake Validator',
         text: 'Thank you, artwork received and approved!'
       })
     });
     assert.equal(msgRes.status, 201);
+    assert.equal(msgRes.body.senderId, clientUserId, 'Server must enforce senderId from JWT');
     assert.equal(msgRes.body.text, 'Thank you, artwork received and approved!');
   });
 });

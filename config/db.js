@@ -4,6 +4,9 @@ const path = require('path');
 
 let isConnected = false;
 
+// Bcrypt hash (cost 10) for default demo password "demo1234"
+const DEMO_PASSWORD_HASH = '$2b$10$tGPMqYPc0fqb1gJv.2SR3e/gdsvBc1vxQZTEquunV2iM3asgKKfB.';
+
 async function connectDB() {
   const uri = process.env.MONGODB_URI;
 
@@ -18,8 +21,8 @@ async function connectDB() {
     isConnected = true;
     console.log('✅ [MongoDB] Успешно подключено к облачной базе данных MongoDB Atlas!');
 
-    // Автоматическая миграция / инициализация начальных данных, если база пустая
     await seedInitialDataIfEmpty();
+    await ensureDemoAccountPasswords();
     return true;
   } catch (error) {
     console.error('❌ [MongoDB] Ошибка подключения к MongoDB Atlas:', error.message);
@@ -75,11 +78,32 @@ async function seedInitialDataIfEmpty() {
   }
 }
 
+/**
+ * Backfill password hashes on pre-existing seeded demo accounts in MongoDB Atlas
+ * that were imported before bcrypt auth was added.
+ */
+async function ensureDemoAccountPasswords() {
+  const User = require('../models/User');
+  const demoIds = ['u_mikudasu', 'u_daniyal', 'u_bakdaulet', 'u_botagoz'];
+  try {
+    await User.updateMany(
+      {
+        id: { $in: demoIds },
+        $or: [{ password: { $exists: false } }, { password: null }, { password: '' }]
+      },
+      { $set: { password: DEMO_PASSWORD_HASH } }
+    );
+  } catch (err) {
+    console.warn('[MongoDB] Не удалось обновить пароли демо-аккаунтов:', err.message);
+  }
+}
+
 function isDbConnected() {
   return isConnected && mongoose.connection.readyState === 1;
 }
 
 module.exports = {
   connectDB,
-  isDbConnected
+  isDbConnected,
+  DEMO_PASSWORD_HASH
 };

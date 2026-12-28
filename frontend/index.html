@@ -23,6 +23,7 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 8px;
       margin-bottom: 6px;
     }
     .art-title {
@@ -57,6 +58,7 @@
       font-size: 0.75rem;
       padding: 3px 8px;
       border-radius: 4px;
+      border: 1px solid var(--border);
     }
     .art-footer {
       display: flex;
@@ -87,18 +89,49 @@
       font-size: 0.85rem;
       transition: var(--transition);
     }
-    .like-btn:hover {
-      background: #ffeaa7;
-      border-color: #fdcb6e;
+    .like-btn.liked {
+      background: #fff0f0;
+      border-color: #f87171;
+      color: #b91c1c;
     }
-    /* Original test card container */
-    .legacy-test-box {
-      margin-top: 40px;
-      background: white;
-      border: 1px dashed var(--primary);
+    .like-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 42, 46, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+    }
+    .modal-box {
+      background: var(--surface);
+      padding: 26px;
       border-radius: var(--radius);
-      padding: 20px;
-      text-align: center;
+      border: 1px solid var(--border);
+      width: 480px;
+      max-width: 92%;
+    }
+    .form-group {
+      margin-bottom: 12px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
     }
   </style>
 </head>
@@ -116,12 +149,12 @@
           <li><a href="/index.html" class="active">🖼️ Галерея</a></li>
           <li><a href="/pages/users.html">👥 Художники</a></li>
           <li><a href="/pages/chats.html">🛡️ Сделки и Чаты</a></li>
-          <li><a href="/pages/profile.html?id=u_mikudasu">👤 Мой Профиль</a></li>
+          <li><a href="/pages/profile.html">👤 Мой Профиль</a></li>
         </ul>
       </nav>
       <div class="user-pill">
         <span class="user-dot"></span>
-        <span id="nav-user">Mikudasu (Artist)</span>
+        <span id="nav-user">Войти / Регистрация</span>
       </div>
     </div>
   </header>
@@ -135,8 +168,11 @@
         <h1>Платформа честных сделок для художников</h1>
         <p>Выставляйте свои работы, принимайте заказы и будьте уверены в честной оплате. Система автоматически удерживает депозит в Escrow до финального утверждения работы клиентом.</p>
       </div>
-      <div>
-        <a href="/pages/chats.html" class="btn" style="background: white; color: var(--primary);">
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button id="btn-open-upload" class="btn btn-secondary" style="display: none;" onclick="openUploadModal()">
+          + Опубликовать арт
+        </button>
+        <a href="/pages/chats.html" class="btn">
           Открыть активные сделки →
         </a>
       </div>
@@ -155,20 +191,53 @@
 
     <!-- Artworks Grid -->
     <div id="artworks-grid" class="cards-grid">
-      <!-- Artworks dynamically loaded via API -->
       <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">
         Загрузка галереи ArtEX...
       </div>
     </div>
-
-    <!-- Quick Profile Card (Original Feature Preserved) -->
-    <div class="legacy-test-box">
-      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px;">Быстрый тест профиля (оригинальный виджет):</p>
-      <h3 id="username" style="margin-bottom: 4px;">Mikudasu</h3>
-      <p id="email" style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 12px;">dararan41@gmail.com</p>
-      <button class="btn btn-secondary btn-sm" onclick="loadUserData()">🔄 Перезагрузить данные из /api/user/mikudasu</button>
-    </div>
   </main>
+
+  <!-- Modal: Publish Artwork -->
+  <div class="modal-overlay" id="modal-upload">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 14px;">Опубликовать работу в галерее</h3>
+      <form id="upload-form">
+        <div class="form-group">
+          <label for="art-title-input">Название работы</label>
+          <input type="text" id="art-title-input" placeholder="Например, Вечерний Алматы" required>
+        </div>
+        <div class="form-group">
+          <label for="art-category-input">Категория</label>
+          <select id="art-category-input">
+            <option value="Digital Illustration">Digital Illustration</option>
+            <option value="Character Design">Character Design</option>
+            <option value="Environment">Environment</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="art-image-input">Ссылка на изображение (URL)</label>
+          <input type="url" id="art-image-input" placeholder="https://..." required>
+        </div>
+        <div class="form-group">
+          <label for="art-price-input">Ориентировочная цена (KZT)</label>
+          <input type="number" id="art-price-input" min="0" value="35000" required>
+        </div>
+        <div class="form-group">
+          <label for="art-tags-input">Теги (через запятую)</label>
+          <input type="text" id="art-tags-input" placeholder="anime, portrait, cyberpunk">
+        </div>
+        <div class="form-group">
+          <label for="art-desc-input">Описание</label>
+          <textarea id="art-desc-input" rows="2" placeholder="Короткое описание работы..."></textarea>
+        </div>
+        <div id="upload-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px;"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeUploadModal()">Отмена</button>
+          <button type="submit" class="btn" id="upload-submit">Опубликовать</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <footer class="footer">
     <p>ArtEX Kazakhstan — Safe Artist-Client Commission Exchange • Дипломный проект</p>
@@ -178,19 +247,23 @@
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>
   <script>
-    if (window.ArtEX_Auth) {
-      ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
-    }
-  </script>
-  <script>
+    const esc = (v) => ArtEX_Auth.escapeHtml(v);
     let allArtworks = [];
     let currentCategory = '';
+    let activeUser = null;
 
-    // Load artworks on startup
+    async function startup() {
+      activeUser = await ArtEX_Auth.initSession(document.getElementById('nav-user'));
+      if (activeUser && (activeUser.role === 'artist' || activeUser.role === 'moderator')) {
+        document.getElementById('btn-open-upload').style.display = 'inline-flex';
+      }
+      await loadArtworks();
+    }
+
     async function loadArtworks() {
       try {
         allArtworks = await ArtEX_API.artworks.getAll();
-        renderArtworks(allArtworks);
+        applyFilters();
       } catch (err) {
         document.getElementById('artworks-grid').innerHTML = `
           <div style="grid-column: 1/-1; text-align: center; color: var(--danger); padding: 30px;">
@@ -209,24 +282,24 @@
 
       container.innerHTML = list.map(art => `
         <div class="card">
-          <img src="${art.imageUrl}" alt="${art.title}" class="art-card-img" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
+          <img src="${esc(art.imageUrl)}" alt="${esc(art.title)}" class="art-card-img" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
           <div class="art-card-body">
             <div class="art-header">
-              <span class="art-title">${art.title}</span>
-              <span class="badge badge-held">${art.category}</span>
+              <span class="art-title">${esc(art.title)}</span>
+              <span class="badge badge-held">${esc(art.category)}</span>
             </div>
-            <a href="/pages/profile.html?id=${art.artistId}" class="art-artist">@${art.artistName}</a>
-            <p class="art-desc">${art.description || 'Оригинальная работа художника.'}</p>
+            <a href="/pages/profile.html?id=${encodeURIComponent(art.artistId)}" class="art-artist">@${esc(art.artistName)}</a>
+            <p class="art-desc">${esc(art.description || 'Оригинальная работа художника.')}</p>
             <div class="art-tags">
-              ${(art.tags || []).map(t => `<span class="art-tag">#${t}</span>`).join('')}
+              ${(art.tags || []).map(t => `<span class="art-tag">#${esc(t)}</span>`).join('')}
             </div>
             <div class="art-footer">
-              <span class="art-price">${Number(art.price).toLocaleString()} ₸</span>
+              <span class="art-price">${Number(art.price || 0).toLocaleString()} ₸</span>
               <div class="art-actions">
-                <button class="like-btn" onclick="likeArt('${art.id}', this)">
-                  ❤️ <span>${art.likesCount || 0}</span>
+                <button class="like-btn ${art.liked ? 'liked' : ''}" onclick="likeArt('${esc(art.id)}', this)">
+                  ${art.liked ? '❤️' : '🤍'} <span>${art.likesCount || 0}</span>
                 </button>
-                <a href="/pages/chats.html?artistId=${art.artistId}" class="btn btn-sm">Заказать</a>
+                <a href="/pages/chats.html?artistId=${encodeURIComponent(art.artistId)}&price=${encodeURIComponent(art.price || 35000)}" class="btn btn-sm">Заказать</a>
               </div>
             </div>
           </div>
@@ -250,13 +323,13 @@
     function applyFilters(searchQuery = document.getElementById('search-input').value) {
       let filtered = allArtworks;
       if (currentCategory) {
-        filtered = filtered.filter(a => a.category.toLowerCase() === currentCategory.toLowerCase());
+        filtered = filtered.filter(a => (a.category || '').toLowerCase() === currentCategory.toLowerCase());
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        filtered = filtered.filter(a => 
-          a.title.toLowerCase().includes(q) || 
-          a.artistName.toLowerCase().includes(q) ||
+        filtered = filtered.filter(a =>
+          (a.title || '').toLowerCase().includes(q) ||
+          (a.artistName || '').toLowerCase().includes(q) ||
           (a.tags && a.tags.some(t => t.toLowerCase().includes(q)))
         );
       }
@@ -264,31 +337,67 @@
     }
 
     async function likeArt(artId, btn) {
+      if (!ArtEX_Auth.isAuthenticated()) {
+        if (confirm('Войдите в аккаунт, чтобы ставить лайки работам. Перейти на страницу входа?')) {
+          ArtEX_Auth.redirectToLogin('/index.html');
+        }
+        return;
+      }
       try {
         const res = await ArtEX_API.artworks.like(artId);
-        const span = btn.querySelector('span');
-        if (span) span.innerText = res.likesCount;
-        btn.style.transform = 'scale(1.15)';
-        setTimeout(() => btn.style.transform = 'scale(1)', 150);
+        const item = allArtworks.find(a => a.id === artId);
+        if (item) {
+          item.likesCount = res.likesCount;
+          item.liked = res.liked;
+        }
+        btn.classList.toggle('liked', res.liked);
+        btn.innerHTML = `${res.liked ? '❤️' : '🤍'} <span>${res.likesCount}</span>`;
       } catch (err) {
-        console.error('Like error:', err);
+        if (err.status === 401) {
+          ArtEX_Auth.clearSession();
+          ArtEX_Auth.redirectToLogin('/index.html');
+        } else {
+          alert('Ошибка: ' + err.message);
+        }
       }
     }
 
-    // Original legacy helper
-    async function loadUserData() {
+    function openUploadModal() {
+      document.getElementById('upload-error').textContent = '';
+      document.getElementById('modal-upload').style.display = 'flex';
+    }
+
+    function closeUploadModal() {
+      document.getElementById('modal-upload').style.display = 'none';
+    }
+
+    document.getElementById('upload-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('upload-error');
+      const btn = document.getElementById('upload-submit');
+      errEl.textContent = '';
+      btn.disabled = true;
+
       try {
-        const response = await fetch('/api/user/mikudasu');
-        const data = await response.json();
-        document.getElementById('username').innerText = data.username;
-        document.getElementById('email').innerText = data.email;
-      } catch (error) {
-        console.error("Ошибка связи с сервером", error);
+        await ArtEX_API.artworks.create({
+          title: document.getElementById('art-title-input').value.trim(),
+          category: document.getElementById('art-category-input').value,
+          imageUrl: document.getElementById('art-image-input').value.trim(),
+          price: Number(document.getElementById('art-price-input').value),
+          tags: document.getElementById('art-tags-input').value,
+          description: document.getElementById('art-desc-input').value.trim()
+        });
+        document.getElementById('upload-form').reset();
+        closeUploadModal();
+        await loadArtworks();
+      } catch (err) {
+        errEl.textContent = err.message || 'Не удалось опубликовать работу';
+      } finally {
+        btn.disabled = false;
       }
-    }
+    });
 
-    // Startup
-    loadArtworks();
+    startup();
   </script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const store = require('../data/store');
 
 let warnedMissingSecret = false;
 
@@ -29,26 +30,69 @@ function signToken(user) {
 }
 
 /**
- * Express middleware that requires a valid Bearer JWT in Authorization header.
+ * Express middleware that requires a valid Bearer JWT and resolves the active user from store.
  */
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   const authHeader = req.headers.authorization || '';
   const [scheme, token] = authHeader.split(' ');
 
   if (scheme !== 'Bearer' || !token) {
-    return res.status(401).json({ error: 'Требуется авторизация (отсутствует токен)' });
+    return res.status(401).json({ error: 'Требуется авторизация (войдите в аккаунт)' });
   }
 
   try {
     const payload = jwt.verify(token, getJwtSecret());
-    req.user = payload;
+    const user = await store.getUserById(payload.id);
+    if (!user) {
+      return res.status(401).json({ error: 'Аккаунт не найден. Войдите снова.' });
+    }
+    req.user = user;
     return next();
   } catch (err) {
     return res.status(401).json({ error: 'Недействительный или истёкший токен авторизации' });
   }
 }
 
+/**
+ * Optional auth: attaches req.user when a valid Bearer token is provided, otherwise continues as guest.
+ */
+async function optionalAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const [scheme, token] = authHeader.split(' ');
+
+  if (scheme !== 'Bearer' || !token) {
+    req.user = null;
+    return next();
+  }
+
+  try {
+    const payload = jwt.verify(token, getJwtSecret());
+    const user = await store.getUserById(payload.id);
+    req.user = user || null;
+  } catch {
+    req.user = null;
+  }
+  return next();
+}
+
+/**
+ * Role guard helper.
+ */
+function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Требуется авторизация' });
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Недостаточно прав для этого действия' });
+    }
+    return next();
+  };
+}
+
 module.exports = {
   signToken,
-  authenticateToken
+  authenticateToken,
+  optionalAuth,
+  requireRole
 };

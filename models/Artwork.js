@@ -12,6 +12,7 @@ const ArtworkSchema = new mongoose.Schema({
   price: { type: Number, default: 0 },
   currency: { type: String, default: 'KZT' },
   likesCount: { type: Number, default: 0 },
+  likedBy: [{ type: String }],
   createdAt: { type: String }
 }, { timestamps: true });
 
