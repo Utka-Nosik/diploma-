@@ -11,6 +11,7 @@ const User = require('../models/User');
 const Artwork = require('../models/Artwork');
 const Commission = require('../models/Commission');
 const Chat = require('../models/Chat');
+const Feedback = require('../models/Feedback');
 
 const DB_PATH = path.join(__dirname, 'db.json');
 
@@ -281,7 +282,15 @@ class Store {
               u.password = DEMO_PASSWORD_HASH;
               changed = true;
             }
+            if (typeof u.balanceKzt !== 'number') {
+              u.balanceKzt = 200000;
+              changed = true;
+            }
           }
+        }
+        if (!Array.isArray(parsed.feedback)) {
+          parsed.feedback = [];
+          changed = true;
         }
         if (changed) {
           this._saveLocal(parsed);
@@ -410,6 +419,7 @@ class Store {
     const id = generateId('u');
     const newUser = {
       id,
+      balanceKzt: 200000,
       joined: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       stats: userData.role === 'client'
         ? { orderedCommissions: 0, fundedAmount: 0 }
@@ -459,6 +469,67 @@ class Store {
     this.data.users[index].password = passwordHash;
     this._saveLocal();
     return this._sanitizeUser(this.data.users[index]);
+  }
+
+  async adjustUserBalance(id, deltaKzt) {
+    const delta = Math.round(Number(deltaKzt) || 0);
+    if (isDbConnected()) {
+      const user = await User.findOne({ id });
+      if (!user) return null;
+      const current = typeof user.balanceKzt === 'number' ? user.balanceKzt : 200000;
+      const next = current + delta;
+      if (next < 0) return { insufficient: true, balanceKzt: current };
+      user.balanceKzt = next;
+      await user.save();
+      return this._sanitizeUser(user.toObject());
+    }
+
+    const user = this.data.users.find(u => u.id === id);
+    if (!user) return null;
+    const current = typeof user.balanceKzt === 'number' ? user.balanceKzt : 200000;
+    const next = current + delta;
+    if (next < 0) return { insufficient: true, balanceKzt: current };
+    user.balanceKzt = next;
+    this._saveLocal();
+    return this._sanitizeUser(user);
+  }
+
+  async getOwnedArtworks(userId) {
+    if (!userId) return [];
+    if (isDbConnected()) {
+      return await Artwork.find({ 'blockchain.ownerId': userId, 'blockchain.isSold': true })
+        .sort({ createdAt: -1 })
+        .select('-_id -__v')
+        .lean();
+    }
+    return this.data.artworks.filter(a => a.blockchain && a.blockchain.isSold && a.blockchain.ownerId === userId);
+  }
+
+  // --- Tester Feedback ---
+  async createFeedback(feedbackData) {
+    const entry = {
+      id: generateId('fb'),
+      createdAt: new Date().toISOString(),
+      ...feedbackData
+    };
+    if (isDbConnected()) {
+      const created = await Feedback.create(entry);
+      const plain = created.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+    this.data.feedback = Array.isArray(this.data.feedback) ? this.data.feedback : [];
+    this.data.feedback.unshift(entry);
+    this._saveLocal();
+    return entry;
+  }
+
+  async getFeedbackList() {
+    if (isDbConnected()) {
+      return await Feedback.find({}).sort({ createdAt: -1 }).limit(100).select('-_id -__v').lean();
+    }
+    return Array.isArray(this.data.feedback) ? [...this.data.feedback] : [];
   }
 
   async _incrementUserStats(userId, increments) {

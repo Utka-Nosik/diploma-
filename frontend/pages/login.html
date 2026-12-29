@@ -149,11 +149,11 @@
           </button>
 
           <div class="demo-accounts">
-            <div class="demo-accounts-title">Быстрый вход в демо-аккаунт (пароль: demo1234):</div>
+            <div class="demo-accounts-title">Быстрый вход в 1 клик (для тестирования без регистрации):</div>
             <div class="demo-btns">
-              <button type="button" class="demo-chip" onclick="fillDemo('Mikudasu')">Mikudasu (Художник)</button>
-              <button type="button" class="demo-chip" onclick="fillDemo('Bakdaulet_Client')">Bakdaulet (Заказчик)</button>
-              <button type="button" class="demo-chip" onclick="fillDemo('Botagoz_Moderator')">Botagoz (Модератор)</button>
+              <button type="button" class="demo-chip" onclick="quickDemoLogin('Bakdaulet_Client')">🛍️ Войти как Покупатель</button>
+              <button type="button" class="demo-chip" onclick="quickDemoLogin('Mikudasu')">🎨 Войти как Художник</button>
+              <button type="button" class="demo-chip" onclick="quickDemoLogin('Botagoz_Moderator')">🛡️ Модератор</button>
             </div>
           </div>
         </form>
@@ -271,10 +271,22 @@
         : 'Регистрация в системе ArtEX';
     }
 
-    function fillDemo(username) {
-      switchMode('login');
+    async function quickDemoLogin(username) {
+      clearAlert();
       document.getElementById('login-identifier').value = username;
       document.getElementById('login-password').value = 'demo1234';
+      const btn = document.getElementById('login-submit');
+      btn.disabled = true;
+      try {
+        const res = await ArtEX_API.auth.login(username, 'demo1234');
+        ArtEX_Auth.setCurrentUser(res.user, res.token);
+        showAlert(`Вы вошли как ${res.user.username}! Переход...`, 'success');
+        setTimeout(() => { window.location.href = nextUrl; }, 250);
+      } catch (err) {
+        showAlert(err.message || 'Ошибка быстрого входа');
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     loginForm.addEventListener('submit', async (e) => {

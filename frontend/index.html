@@ -6,7 +6,6 @@
   <title>ArtEX — Безопасная платформа для художников и заказчиков</title>
   <link rel="stylesheet" href="/css/main.css">
   <style>
-    /* Specific styles for Gallery index */
     .art-card-img {
       width: 100%;
       height: 220px;
@@ -60,7 +59,7 @@
       border-radius: 4px;
       border: 1px solid var(--border);
     }
-    .art-chain-strip {
+    .art-owner-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -68,17 +67,12 @@
       font-size: 0.78rem;
       padding: 6px 10px;
       border-radius: 6px;
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      margin-bottom: 10px;
-      color: var(--text-muted);
-    }
-    .art-chain-strip.sold {
       background: #f0fdf4;
-      border-color: #bbf7d0;
+      border: 1px solid #bbf7d0;
+      margin-bottom: 10px;
       color: #15803d;
     }
-    .art-chain-strip a {
+    .art-owner-strip a {
       color: var(--primary);
       font-weight: 600;
       text-decoration: none;
@@ -94,15 +88,9 @@
       flex-wrap: wrap;
     }
     .art-price {
-      font-size: 1.05rem;
+      font-size: 1.08rem;
       font-weight: 800;
       color: var(--text-main);
-    }
-    .art-price-eth {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      font-weight: 600;
-      display: block;
     }
     .art-actions {
       display: flex;
@@ -145,8 +133,10 @@
       padding: 26px;
       border-radius: var(--radius);
       border: 1px solid var(--border);
-      width: 480px;
-      max-width: 92%;
+      width: 490px;
+      max-width: 93%;
+      max-height: 92vh;
+      overflow-y: auto;
     }
     .form-group {
       margin-bottom: 12px;
@@ -166,16 +156,39 @@
       border-radius: 8px;
       font-size: 0.9rem;
     }
-    .web3-summary {
+    .pay-tabs {
+      display: flex;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 9px;
+      margin-bottom: 14px;
+    }
+    .pay-tab {
+      flex: 1;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .pay-tab.active {
+      background: #ffffff;
+      color: var(--primary);
+    }
+    .pay-summary {
       background: #f8fafc;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px 14px;
-      font-size: 0.86rem;
+      font-size: 0.87rem;
       line-height: 1.55;
       margin-bottom: 14px;
     }
-    .web3-status-box {
+    .pay-status-box {
       display: none;
       padding: 10px 12px;
       border-radius: 8px;
@@ -185,15 +198,24 @@
       color: #0984e3;
       border: 1px solid #bae6fd;
     }
-    .web3-status-box.error {
+    .pay-status-box.error {
       background: #fef2f2;
       color: #b91c1c;
       border-color: #fecaca;
     }
-    .web3-status-box.success {
+    .pay-status-box.success {
       background: #f0fdf4;
       color: #15803d;
       border-color: #bbf7d0;
+    }
+    .upload-preview {
+      display: none;
+      width: 100%;
+      max-height: 180px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 8px;
     }
   </style>
 </head>
@@ -228,17 +250,14 @@
       <div class="hero-text">
         <div class="hero-badge">🛡️ ArtEX Safe Commission Validator</div>
         <h1>Платформа честных сделок для художников</h1>
-        <p>Выставляйте свои работы, принимайте заказы через Escrow или покупайте готовые арты напрямую в блокчейне Ethereum Sepolia через MetaMask.</p>
+        <p>Выбирайте готовые работы или заказывайте индивидуальные иллюстрации. Оплата защищена через Escrow, а готовые работы можно купить в один клик с баланса или через MetaMask.</p>
       </div>
       <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-        <button id="btn-connect-wallet" class="btn btn-secondary" onclick="handleConnectWallet()">
-          🦊 Подключить MetaMask
-        </button>
         <button id="btn-open-upload" class="btn btn-secondary" style="display: none;" onclick="openUploadModal()">
-          + Опубликовать арт
+          + Опубликовать работу
         </button>
-        <a href="/pages/chats.html" class="btn">
-          Открыть активные сделки →
+        <a id="btn-hero-primary" href="/pages/chats.html" class="btn">
+          Мои сделки →
         </a>
       </div>
     </section>
@@ -262,7 +281,7 @@
     </div>
   </main>
 
-  <!-- Modal: Publish Artwork -->
+  <!-- Modal: Publish Artwork (supports file upload from device OR URL) -->
   <div class="modal-overlay" id="modal-upload">
     <div class="modal-box">
       <h3 style="margin-bottom: 14px;">Опубликовать работу в галерее</h3>
@@ -280,16 +299,17 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="art-image-input">Ссылка на изображение (URL)</label>
-          <input type="url" id="art-image-input" placeholder="https://..." required>
+          <label for="art-file-input">Загрузить файл с телефона или компьютера</label>
+          <input type="file" id="art-file-input" accept="image/*">
+          <img id="art-upload-preview" class="upload-preview" alt="Превью">
+        </div>
+        <div class="form-group">
+          <label for="art-image-input">Или вставьте ссылку на картинку (URL)</label>
+          <input type="url" id="art-image-input" placeholder="https://...">
         </div>
         <div class="form-group">
           <label for="art-price-input">Цена (KZT)</label>
           <input type="number" id="art-price-input" min="0" value="35000" required>
-        </div>
-        <div class="form-group">
-          <label for="art-price-eth-input">Цена в Sepolia ETH (опционально, авто-расчёт если пусто)</label>
-          <input type="number" id="art-price-eth-input" step="0.0001" min="0.0001" placeholder="Например, 0.0035">
         </div>
         <div class="form-group">
           <label for="art-tags-input">Теги (через запятую)</label>
@@ -308,21 +328,30 @@
     </div>
   </div>
 
-  <!-- Modal: Buy Artwork via MetaMask -->
-  <div class="modal-overlay" id="modal-web3-buy">
+  <!-- Modal: Buy Artwork (Tab 1: 1-click KZT Balance, Tab 2: MetaMask Sepolia) -->
+  <div class="modal-overlay" id="modal-buy">
     <div class="modal-box">
-      <h3 style="margin-bottom: 12px;">🦊 Покупка арта в блокчейне (Sepolia)</h3>
-      <div class="web3-summary" id="web3-buy-summary"></div>
-      <div class="web3-status-box" id="web3-buy-status"></div>
-      <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn btn-secondary" onclick="closeBuyModal()">Закрыть</button>
-        <button type="button" class="btn" id="web3-confirm-buy-btn" onclick="confirmWeb3Buy()">Оплатить через MetaMask</button>
+      <h3 style="margin-bottom: 12px;">Покупка работы</h3>
+      <div class="pay-tabs">
+        <button type="button" class="pay-tab active" id="pay-tab-kzt" onclick="switchPayTab('kzt')">💳 Баланс ArtEX (₸)</button>
+        <button type="button" class="pay-tab" id="pay-tab-web3" onclick="switchPayTab('web3')">🦊 MetaMask (ETH)</button>
+      </div>
+
+      <div class="pay-summary" id="buy-summary"></div>
+      <div class="pay-status-box" id="buy-status"></div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="buy-topup-btn" style="display: none;" onclick="quickTopupFromModal()">+100 000 ₸ (тест)</button>
+        <div style="display: flex; gap: 10px; margin-left: auto;">
+          <button type="button" class="btn btn-secondary" onclick="closeBuyModal()">Закрыть</button>
+          <button type="button" class="btn" id="buy-confirm-btn" onclick="confirmPurchase()">Оплатить</button>
+        </div>
       </div>
     </div>
   </div>
 
   <footer class="footer">
-    <p>ArtEX Kazakhstan — Safe Artist-Client Commission Exchange • Web3 Sepolia Enabled</p>
+    <p>ArtEX Kazakhstan — Safe Artist-Client Commission Exchange</p>
   </footer>
 
   <!-- Scripts -->
@@ -337,54 +366,25 @@
     let activeUser = null;
     let web3Config = null;
     let selectedBuyArtwork = null;
+    let activePayTab = 'kzt';
+    let uploadedArtworkDataUrl = '';
 
     async function startup() {
       activeUser = await ArtEX_Auth.initSession(document.getElementById('nav-user'));
       try {
         web3Config = await ArtEX_Web3.getConfig();
       } catch (e) {
-        console.warn('Web3 config load failed:', e);
+        console.warn('Web3 config unavailable:', e);
       }
-      updateWalletButton();
-      if (activeUser && (activeUser.role === 'artist' || activeUser.role === 'moderator')) {
+
+      const heroPrimary = document.getElementById('btn-hero-primary');
+      if (!activeUser) {
+        heroPrimary.textContent = 'Войти / Попробовать →';
+        heroPrimary.href = '/pages/login.html';
+      } else if (activeUser.role === 'artist' || activeUser.role === 'moderator') {
         document.getElementById('btn-open-upload').style.display = 'inline-flex';
       }
       await loadArtworks();
-    }
-
-    function updateWalletButton() {
-      const btn = document.getElementById('btn-connect-wallet');
-      if (!btn) return;
-      activeUser = ArtEX_Auth.getCurrentUser();
-      if (activeUser && activeUser.walletAddress) {
-        btn.textContent = `🦊 ${ArtEX_Web3.shortAddress(activeUser.walletAddress)}`;
-        btn.title = `Привязанный кошелёк: ${activeUser.walletAddress}`;
-      } else {
-        btn.textContent = '🦊 Подключить MetaMask';
-        btn.title = 'Привязать MetaMask кошелёк (Sepolia)';
-      }
-    }
-
-    async function handleConnectWallet() {
-      if (!ArtEX_Auth.isAuthenticated()) {
-        ArtEX_Auth.redirectToLogin('/index.html');
-        return;
-      }
-      const btn = document.getElementById('btn-connect-wallet');
-      btn.disabled = true;
-      try {
-        const res = await ArtEX_Web3.connectAndLinkWallet();
-        if (res) {
-          activeUser = res.user;
-          updateWalletButton();
-          alert(`Кошелёк ${ArtEX_Web3.shortAddress(res.walletAddress)} успешно привязан!`);
-          await loadArtworks();
-        }
-      } catch (err) {
-        alert(err.message || 'Не удалось подключить MetaMask');
-      } finally {
-        btn.disabled = false;
-      }
     }
 
     async function loadArtworks() {
@@ -394,7 +394,7 @@
       } catch (err) {
         document.getElementById('artworks-grid').innerHTML = `
           <div style="grid-column: 1/-1; text-align: center; color: var(--danger); padding: 30px;">
-            Ошибка загрузки галереи. Убедитесь, что сервер запущен (npm start).
+            Ошибка загрузки галереи. Убедитесь, что сервер запущен.
           </div>
         `;
       }
@@ -411,17 +411,13 @@
         const bc = art.blockchain || {};
         const isSold = Boolean(bc.isSold);
         const isOwnerArtist = Boolean(activeUser && activeUser.id === art.artistId);
-        const canBuyWeb3 = !isSold && !isOwnerArtist && Boolean(art.artistWallet);
 
-        const chainStrip = isSold
-          ? `<div class="art-chain-strip sold">
-               <span>⛓️ Владелец: <strong>@${esc(bc.ownerUsername || ArtEX_Web3.shortAddress(bc.ownerWallet))}</strong></span>
-               ${bc.explorerTxUrl ? `<a href="${esc(bc.explorerTxUrl)}" target="_blank" rel="noopener noreferrer">Etherscan ↗</a>` : ''}
+        const ownerStrip = isSold
+          ? `<div class="art-owner-strip">
+               <span>✓ Владелец: <strong>@${esc(bc.ownerUsername || ArtEX_Web3.shortAddress(bc.ownerWallet))}</strong></span>
+               ${bc.explorerTxUrl ? `<a href="${esc(bc.explorerTxUrl)}" target="_blank" rel="noopener noreferrer">Etherscan ↗</a>` : '<span>Оплачено в ArtEX</span>'}
              </div>`
-          : `<div class="art-chain-strip">
-               <span>⛓️ Sepolia Web3: <strong>${esc(bc.priceEth || '0.001')} ETH</strong></span>
-               <span>${art.artistWallet ? 'Доступно к покупке' : 'Кошелёк автора не привязан'}</span>
-             </div>`;
+          : '';
 
         return `
           <div class="card">
@@ -429,24 +425,21 @@
             <div class="art-card-body">
               <div class="art-header">
                 <span class="art-title">${esc(art.title)}</span>
-                <span class="badge ${isSold ? 'badge-completed' : 'badge-held'}">${isSold ? 'Sold On-Chain' : esc(art.category)}</span>
+                <span class="badge ${isSold ? 'badge-completed' : 'badge-held'}">${isSold ? 'Продано' : esc(art.category)}</span>
               </div>
               <a href="/pages/profile.html?id=${encodeURIComponent(art.artistId)}" class="art-artist">@${esc(art.artistName)}</a>
               <p class="art-desc">${esc(art.description || 'Оригинальная работа художника.')}</p>
               <div class="art-tags">
                 ${(art.tags || []).map(t => `<span class="art-tag">#${esc(t)}</span>`).join('')}
               </div>
-              ${chainStrip}
+              ${ownerStrip}
               <div class="art-footer">
-                <div>
-                  <span class="art-price">${Number(art.price || 0).toLocaleString()} ₸</span>
-                  <span class="art-price-eth">${esc(bc.priceEth || '0.001')} Sepolia ETH</span>
-                </div>
+                <span class="art-price">${Number(art.price || 0).toLocaleString()} ₸</span>
                 <div class="art-actions">
                   <button class="like-btn ${art.liked ? 'liked' : ''}" onclick="likeArt('${esc(art.id)}', this)">
                     ${art.liked ? '❤️' : '🤍'} <span>${art.likesCount || 0}</span>
                   </button>
-                  ${canBuyWeb3 ? `<button class="btn btn-sm" onclick="openBuyModal('${esc(art.id)}')">🦊 Купить</button>` : ''}
+                  ${!isSold && !isOwnerArtist ? `<button class="btn btn-sm" onclick="openBuyModal('${esc(art.id)}')">Купить</button>` : ''}
                   ${!isOwnerArtist ? `<a href="/pages/chats.html?artistId=${encodeURIComponent(art.artistId)}&price=${encodeURIComponent(art.price || 35000)}" class="btn btn-secondary btn-sm">Заказать</a>` : ''}
                 </div>
               </div>
@@ -458,68 +451,129 @@
 
     function openBuyModal(artId) {
       if (!ArtEX_Auth.isAuthenticated()) {
-        if (confirm('Войдите в аккаунт ArtEX, чтобы купить работу и закрепить права владения. Перейти ко входу?')) {
-          ArtEX_Auth.redirectToLogin('/index.html');
-        }
+        ArtEX_Auth.toast('Войдите в аккаунт (можно в 1 клик), чтобы купить работу', 'info');
+        setTimeout(() => ArtEX_Auth.redirectToLogin('/index.html'), 700);
         return;
       }
 
       const art = allArtworks.find(a => a.id === artId);
       if (!art) return;
       selectedBuyArtwork = art;
+      activePayTab = 'kzt';
+      renderBuyModalContent();
+      document.getElementById('modal-buy').style.display = 'flex';
+    }
 
+    function switchPayTab(tab) {
+      activePayTab = tab;
+      renderBuyModalContent();
+    }
+
+    function renderBuyModalContent() {
+      if (!selectedBuyArtwork) return;
+      const art = selectedBuyArtwork;
       const bc = art.blockchain || {};
-      const modeText = web3Config && web3Config.contractAddress
-        ? `Смарт-контракт ArtEXMarketplace (${ArtEX_Web3.shortAddress(web3Config.contractAddress)}, сплит 95% автору / 5% платформе)`
-        : 'Прямой перевод Ethereum Sepolia с верификацией txHash на сервере (контракт можно подключить через WEB3_CONTRACT_ADDRESS)';
+      const user = ArtEX_Auth.getCurrentUser();
+      const balance = user && typeof user.balanceKzt === 'number' ? user.balanceKzt : 0;
+      const price = Number(art.price || 0);
+      const enough = balance >= price;
 
-      document.getElementById('web3-buy-summary').innerHTML = `
-        <div><strong>Работа:</strong> ${esc(art.title)} (@${esc(art.artistName)})</div>
-        <div><strong>Цена:</strong> ${Number(art.price || 0).toLocaleString()} ₸ → <strong>${esc(bc.priceEth || '0.001')} Sepolia ETH</strong></div>
-        <div><strong>Кошелёк художника:</strong> <code>${esc(art.artistWallet)}</code></div>
-        <div><strong>Сеть:</strong> ${esc((web3Config && web3Config.chainName) || 'Ethereum Sepolia')} (тестовая сеть, ETH бесплатные)</div>
-        <div><strong>Режим:</strong> ${esc(modeText)}</div>
-      `;
+      document.getElementById('pay-tab-kzt').classList.toggle('active', activePayTab === 'kzt');
+      document.getElementById('pay-tab-web3').classList.toggle('active', activePayTab === 'web3');
 
-      const statusBox = document.getElementById('web3-buy-status');
+      const statusBox = document.getElementById('buy-status');
       statusBox.style.display = 'none';
-      statusBox.className = 'web3-status-box';
+      statusBox.className = 'pay-status-box';
       statusBox.innerHTML = '';
 
-      const btn = document.getElementById('web3-confirm-buy-btn');
-      btn.disabled = false;
-      btn.style.display = 'inline-flex';
-      btn.textContent = 'Оплатить через MetaMask';
+      const confirmBtn = document.getElementById('buy-confirm-btn');
+      const topupBtn = document.getElementById('buy-topup-btn');
+      confirmBtn.style.display = 'inline-flex';
 
-      document.getElementById('modal-web3-buy').style.display = 'flex';
+      if (activePayTab === 'kzt') {
+        document.getElementById('buy-summary').innerHTML = `
+          <div><strong>Работа:</strong> ${esc(art.title)} (@${esc(art.artistName)})</div>
+          <div><strong>Стоимость:</strong> <strong>${price.toLocaleString()} ₸</strong> (95% художнику, 5% комиссия ArtEX)</div>
+          <div><strong>Ваш баланс ArtEX:</strong> <strong style="color:${enough ? '#15803d' : '#b91c1c'}">${balance.toLocaleString()} ₸</strong></div>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">Мгновенная тестовая покупка без установки криптокошелька. Работа сразу появится в вашем профиле.</div>
+        `;
+        topupBtn.style.display = enough ? 'none' : 'inline-flex';
+        confirmBtn.disabled = !enough;
+        confirmBtn.textContent = `Оплатить ${price.toLocaleString()} ₸`;
+      } else {
+        topupBtn.style.display = 'none';
+        const hasMM = ArtEX_Web3.hasMetaMask();
+        const canWeb3 = hasMM && Boolean(art.artistWallet);
+        document.getElementById('buy-summary').innerHTML = `
+          <div><strong>Работа:</strong> ${esc(art.title)} (@${esc(art.artistName)})</div>
+          <div><strong>Цена в блокчейне:</strong> <strong>${esc(bc.priceEth || '0.001')} Sepolia ETH</strong></div>
+          <div><strong>Смарт-контракт:</strong> ${web3Config && web3Config.contractAddress ? `<code>${esc(ArtEX_Web3.shortAddress(web3Config.contractAddress))}</code> (Sepolia)` : 'Прямой перевод Sepolia'}</div>
+          ${!hasMM
+            ? `<div style="margin-top:8px;color:#b91c1c;">MetaMask не обнаружен в этом браузере. Используйте вкладку <strong>«Баланс ArtEX (₸)»</strong> — там оплата проходит за 1 клик без расширений.</div>`
+            : `<div style="margin-top:6px;font-size:0.8rem;color:var(--text-muted);">Нет тестовых ETH? <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">Получить бесплатные 0.05 Sepolia ETH ↗</a></div>`}
+        `;
+        confirmBtn.disabled = !canWeb3;
+        confirmBtn.textContent = 'Оплатить через MetaMask';
+      }
+    }
+
+    async function quickTopupFromModal() {
+      const btn = document.getElementById('buy-topup-btn');
+      btn.disabled = true;
+      try {
+        const res = await ArtEX_API.users.topup(100000);
+        if (res.user) {
+          ArtEX_Auth.setCurrentUser(res.user);
+          ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
+        }
+        ArtEX_Auth.toast(res.message, 'success');
+        renderBuyModalContent();
+      } catch (err) {
+        ArtEX_Auth.toast(err.message || 'Ошибка пополнения', 'error');
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function closeBuyModal() {
-      document.getElementById('modal-web3-buy').style.display = 'none';
+      document.getElementById('modal-buy').style.display = 'none';
       selectedBuyArtwork = null;
     }
 
-    async function confirmWeb3Buy() {
+    async function confirmPurchase() {
       if (!selectedBuyArtwork) return;
-      const btn = document.getElementById('web3-confirm-buy-btn');
-      const statusBox = document.getElementById('web3-buy-status');
+      const btn = document.getElementById('buy-confirm-btn');
+      const statusBox = document.getElementById('buy-status');
       btn.disabled = true;
       statusBox.style.display = 'block';
-      statusBox.className = 'web3-status-box';
+      statusBox.className = 'pay-status-box';
 
       try {
-        const result = await ArtEX_Web3.purchaseArtwork(selectedBuyArtwork, (msg) => {
-          statusBox.textContent = msg;
-        });
-        if (result) {
-          statusBox.className = 'web3-status-box success';
-          statusBox.innerHTML = `✅ Покупка подтверждена в блокчейне! <a href="${esc(result.explorerTxUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">Открыть транзакцию в Sepolia Etherscan ↗</a>`;
+        if (activePayTab === 'kzt') {
+          statusBox.textContent = 'Оформляем покупку...';
+          const res = await ArtEX_API.artworks.buy(selectedBuyArtwork.id);
+          await ArtEX_Auth.refreshMe();
+          ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
+          statusBox.className = 'pay-status-box success';
+          statusBox.innerHTML = `✅ ${esc(res.message)} Новый баланс: <strong>${res.buyerBalanceKzt.toLocaleString()} ₸</strong>.`;
           btn.style.display = 'none';
+          ArtEX_Auth.toast('Покупка завершена! Работа добавлена в ваш профиль.', 'success');
           await loadArtworks();
+        } else {
+          const result = await ArtEX_Web3.purchaseArtwork(selectedBuyArtwork, (msg) => {
+            statusBox.textContent = msg;
+          });
+          if (result) {
+            statusBox.className = 'pay-status-box success';
+            statusBox.innerHTML = `✅ Покупка подтверждена в блокчейне! <a href="${esc(result.explorerTxUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">Открыть в Sepolia Etherscan ↗</a>`;
+            btn.style.display = 'none';
+            ArtEX_Auth.toast('Покупка подтверждена в блокчейне!', 'success');
+            await loadArtworks();
+          }
         }
       } catch (err) {
-        statusBox.className = 'web3-status-box error';
-        statusBox.textContent = err.shortMessage || err.message || 'Ошибка Web3-покупки';
+        statusBox.className = 'pay-status-box error';
+        statusBox.textContent = err.shortMessage || err.message || 'Ошибка покупки';
         btn.disabled = false;
       }
     }
@@ -555,9 +609,8 @@
 
     async function likeArt(artId, btn) {
       if (!ArtEX_Auth.isAuthenticated()) {
-        if (confirm('Войдите в аккаунт, чтобы ставить лайки работам. Перейти на страницу входа?')) {
-          ArtEX_Auth.redirectToLogin('/index.html');
-        }
+        ArtEX_Auth.toast('Войдите в аккаунт (можно в 1 клик), чтобы ставить лайки', 'info');
+        setTimeout(() => ArtEX_Auth.redirectToLogin('/index.html'), 700);
         return;
       }
       try {
@@ -574,12 +627,15 @@
           ArtEX_Auth.clearSession();
           ArtEX_Auth.redirectToLogin('/index.html');
         } else {
-          alert('Ошибка: ' + err.message);
+          ArtEX_Auth.toast(err.message || 'Ошибка лайка', 'error');
         }
       }
     }
 
     function openUploadModal() {
+      uploadedArtworkDataUrl = '';
+      document.getElementById('upload-form').reset();
+      document.getElementById('art-upload-preview').style.display = 'none';
       document.getElementById('upload-error').textContent = '';
       document.getElementById('modal-upload').style.display = 'flex';
     }
@@ -588,26 +644,51 @@
       document.getElementById('modal-upload').style.display = 'none';
     }
 
+    document.getElementById('art-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const errEl = document.getElementById('upload-error');
+      const preview = document.getElementById('art-upload-preview');
+      errEl.textContent = '';
+      if (!file) {
+        uploadedArtworkDataUrl = '';
+        preview.style.display = 'none';
+        return;
+      }
+      try {
+        uploadedArtworkDataUrl = await ArtEX_Auth.compressImageFile(file, 1200, 0.82);
+        preview.src = uploadedArtworkDataUrl;
+        preview.style.display = 'block';
+      } catch (err) {
+        uploadedArtworkDataUrl = '';
+        preview.style.display = 'none';
+        errEl.textContent = err.message;
+      }
+    });
+
     document.getElementById('upload-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = document.getElementById('upload-error');
       const btn = document.getElementById('upload-submit');
       errEl.textContent = '';
-      btn.disabled = true;
 
+      const imageUrl = uploadedArtworkDataUrl || document.getElementById('art-image-input').value.trim();
+      if (!imageUrl) {
+        errEl.textContent = 'Выберите файл изображения или вставьте ссылку URL';
+        return;
+      }
+
+      btn.disabled = true;
       try {
-        const ethVal = document.getElementById('art-price-eth-input').value.trim();
         await ArtEX_API.artworks.create({
           title: document.getElementById('art-title-input').value.trim(),
           category: document.getElementById('art-category-input').value,
-          imageUrl: document.getElementById('art-image-input').value.trim(),
+          imageUrl,
           price: Number(document.getElementById('art-price-input').value),
-          priceEth: ethVal || undefined,
           tags: document.getElementById('art-tags-input').value,
           description: document.getElementById('art-desc-input').value.trim()
         });
-        document.getElementById('upload-form').reset();
         closeUploadModal();
+        ArtEX_Auth.toast('Работа опубликована в галерее!', 'success');
         await loadArtworks();
       } catch (err) {
         errEl.textContent = err.message || 'Не удалось опубликовать работу';

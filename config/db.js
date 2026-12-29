@@ -102,6 +102,11 @@ async function ensureDemoAccountPasswords() {
       { id: 'u_daniyal', $or: [{ walletAddress: { $exists: false } }, { walletAddress: null }, { walletAddress: '' }] },
       { $set: { walletAddress: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC' } }
     );
+    // Backfill default KZT test balance for accounts created before balanceKzt existed
+    await User.updateMany(
+      { $or: [{ balanceKzt: { $exists: false } }, { balanceKzt: null }] },
+      { $set: { balanceKzt: 200000 } }
+    );
   } catch (err) {
     console.warn('[MongoDB] Не удалось обновить пароли демо-аккаунтов:', err.message);
   }

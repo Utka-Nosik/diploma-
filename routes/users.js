@@ -6,16 +6,42 @@ const { authenticateToken, optionalAuth } = require('../middleware/auth');
 function isSafeUrl(url) {
   if (typeof url !== 'string' || !url.trim()) return false;
   const trimmed = url.trim();
-  return /^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith('/assets/');
+  if (/^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith('/assets/')) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) && trimmed.length <= 2_000_000) {
+    return true;
+  }
+  return false;
 }
 
 function redactUserForViewer(user, viewer) {
   if (!user) return null;
   const isOwnerOrMod = viewer && (viewer.id === user.id || viewer.role === 'moderator');
   if (isOwnerOrMod) return user;
-  const { email: _hiddenEmail, ...publicUser } = user;
+  const { email: _hiddenEmail, balanceKzt: _hiddenBalance, ...publicUser } = user;
   return publicUser;
 }
+
+/**
+ * POST /api/users/me/topup
+ * Adds test KZT balance (default +100,000 KZT) for usability testing without real payments.
+ */
+router.post('/me/topup', authenticateToken, async (req, res, next) => {
+  try {
+    const rawAmount = req.body && req.body.amount !== undefined ? Number(req.body.amount) : 100000;
+    const amount = Number.isFinite(rawAmount) ? Math.round(rawAmount) : 100000;
+    if (amount < 1000 || amount > 1000000) {
+      return res.status(400).json({ error: 'Сумма тестового пополнения должна быть от 1 000 до 1 000 000 ₸' });
+    }
+    const updated = await store.adjustUserBalance(req.user.id, amount);
+    res.json({
+      message: `Тестовый баланс пополнен на ${amount.toLocaleString()} ₸`,
+      balanceKzt: updated.balanceKzt,
+      user: updated
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 /**
  * GET /api/users
@@ -43,11 +69,13 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
     }
 
     const artworks = await store.getArtworks({ artistId: user.id });
+    const ownedArtworks = await store.getOwnedArtworks(user.id);
     const commissions = await store.getCommissions({ userId: user.id });
 
     res.json({
       ...redactUserForViewer(user, req.user),
       artworks,
+      ownedArtworks,
       recentCommissionsCount: commissions.length
     });
   } catch (err) {

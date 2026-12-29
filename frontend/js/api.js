@@ -67,7 +67,9 @@ const api = {
     getById: (id) =>
       api.request(`/users/${encodeURIComponent(id)}`),
     update: (id, updates) =>
-      api.request(`/users/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(updates) })
+      api.request(`/users/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(updates) }),
+    topup: (amount = 100000) =>
+      api.request('/users/me/topup', { method: 'POST', body: JSON.stringify({ amount }) })
   },
 
   // --- Artworks ---
@@ -82,6 +84,8 @@ const api = {
       api.request('/artworks', { method: 'POST', body: JSON.stringify(artworkData) }),
     remove: (id) =>
       api.request(`/artworks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    buy: (id) =>
+      api.request(`/artworks/${encodeURIComponent(id)}/buy`, { method: 'POST' }),
     like: (id) =>
       api.request(`/artworks/${encodeURIComponent(id)}/like`, { method: 'POST' })
   },
@@ -140,6 +144,15 @@ const api = {
       api.request(`/web3/artworks/${encodeURIComponent(artworkId)}/verify-purchase`, {
         method: 'POST',
         body: JSON.stringify({ txHash })
+      })
+  },
+
+  // --- Tester Feedback ---
+  feedback: {
+    submit: (category, message, page = window.location.pathname) =>
+      api.request('/feedback', {
+        method: 'POST',
+        body: JSON.stringify({ category, message, page })
       })
   }
 };

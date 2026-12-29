@@ -7,7 +7,11 @@ const { getWeb3Config, computePriceEth } = require('../config/web3');
 function isSafeImageUrl(url) {
   if (typeof url !== 'string' || !url.trim()) return false;
   const trimmed = url.trim();
-  return /^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith('/assets/');
+  if (/^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith('/assets/')) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) && trimmed.length <= 3_500_000) {
+    return true;
+  }
+  return false;
 }
 
 function formatArtwork(art, viewer, artistWalletMap = {}) {
@@ -25,6 +29,7 @@ function formatArtwork(art, viewer, artistWalletMap = {}) {
     blockchain: {
       priceEth,
       isSold: Boolean(bc.isSold),
+      paymentMethod: bc.paymentMethod || (bc.txHash ? 'web3_sepolia' : null),
       ownerId: bc.ownerId || null,
       ownerUsername: bc.ownerUsername || null,
       ownerWallet: bc.ownerWallet || null,
@@ -159,6 +164,67 @@ router.delete('/:id', authenticateToken, async (req, res, next) => {
 
     await store.deleteArtwork(artwork.id);
     res.json({ message: 'Работа удалена', id: artwork.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/artworks/:id/buy
+ * Instant 1-click artwork purchase using built-in ArtEX KZT balance (no crypto extension required).
+ * Splits 95% to artist and 5% platform fee.
+ */
+router.post('/:id/buy', authenticateToken, async (req, res, next) => {
+  try {
+    const artwork = await store.getArtworkById(req.params.id);
+    if (!artwork) {
+      return res.status(404).json({ error: 'Работа не найдена' });
+    }
+    if (artwork.artistId === req.user.id) {
+      return res.status(400).json({ error: 'Нельзя купить собственную работу' });
+    }
+    if (artwork.blockchain && artwork.blockchain.isSold) {
+      return res.status(409).json({ error: 'Эта работа уже продана' });
+    }
+
+    const priceKzt = Math.max(0, Math.round(Number(artwork.price) || 0));
+    const buyerUpdate = await store.adjustUserBalance(req.user.id, -priceKzt);
+    if (!buyerUpdate) {
+      return res.status(404).json({ error: 'Аккаунт покупателя не найден' });
+    }
+    if (buyerUpdate.insufficient) {
+      return res.status(400).json({
+        error: `Недостаточно средств на балансе (${buyerUpdate.balanceKzt.toLocaleString()} ₸ из ${priceKzt.toLocaleString()} ₸). Пополните тестовый баланс в профиле.`
+      });
+    }
+
+    const artistPayout = Math.round(priceKzt * 0.95);
+    await store.adjustUserBalance(artwork.artistId, artistPayout);
+
+    const record = {
+      priceEth: computePriceEth(artwork),
+      isSold: true,
+      paymentMethod: 'balance_kzt',
+      ownerId: req.user.id,
+      ownerUsername: req.user.username,
+      ownerWallet: req.user.walletAddress || null,
+      txHash: null,
+      chainId: null,
+      contractAddress: null,
+      purchasedAt: new Date().toISOString()
+    };
+
+    const updatedArtwork = await store.recordArtworkPurchase(artwork.id, record);
+    const artist = await store.getUserById(artwork.artistId);
+    const walletMap = artist && artist.walletAddress ? { [artist.id]: artist.walletAddress } : {};
+
+    res.json({
+      message: `Покупка оформлена! Вы стали владельцем «${artwork.title}».`,
+      paidKzt: priceKzt,
+      artistPayoutKzt: artistPayout,
+      buyerBalanceKzt: buyerUpdate.balanceKzt,
+      artwork: formatArtwork(updatedArtwork, req.user, walletMap)
+    });
   } catch (err) {
     next(err);
   }

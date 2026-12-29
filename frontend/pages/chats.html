@@ -471,7 +471,11 @@
     <div class="modal-box">
       <h3 style="margin-bottom: 14px;">📤 Сдать работу на проверку</h3>
       <div class="form-group">
-        <label for="deliver-url">Ссылка на превью работы (URL)</label>
+        <label for="deliver-file">Загрузить превью с устройства</label>
+        <input type="file" id="deliver-file" accept="image/*">
+      </div>
+      <div class="form-group">
+        <label for="deliver-url">Или вставьте ссылку на превью (URL)</label>
         <input type="url" id="deliver-url" placeholder="https://...">
       </div>
       <div class="form-group">
@@ -640,10 +644,17 @@
     function renderDeliveryBanner(commission) {
       const banner = document.getElementById('delivery-banner');
       if (commission.delivery && commission.delivery.previewUrl) {
+        const url = commission.delivery.previewUrl;
+        const isDataImg = url.startsWith('data:image/');
         banner.style.display = 'flex';
         banner.innerHTML = `
-          <span>📎 <strong>Превью работы сдано:</strong> ${esc(commission.delivery.comment || 'Готово к проверке')}</span>
-          <a href="${esc(commission.delivery.previewUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">Открыть превью</a>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img src="${esc(url)}" alt="Превью" style="width:46px;height:46px;object-fit:cover;border-radius:6px;border:1px solid #86efac;">
+            <span><strong>Превью работы сдано:</strong> ${esc(commission.delivery.comment || 'Готово к проверке')}</span>
+          </div>
+          ${isDataImg
+            ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.open().document.write('<img src=\\'${esc(url)}\\' style=\\'max-width:100%\\'>')">Открыть превью</button>`
+            : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">Открыть превью</a>`}
         `;
       } else {
         banner.style.display = 'none';
@@ -709,7 +720,7 @@
         input.value = '';
         await loadChatForCommission(currentCommission.id);
       } catch (err) {
-        alert('Не удалось отправить сообщение: ' + err.message);
+        ArtEX_Auth.toast('Не удалось отправить сообщение: ' + err.message, 'error');
       }
     }
 
@@ -720,15 +731,35 @@
         currentCommission = updated;
         const idx = commissions.findIndex(c => c.id === updated.id);
         if (idx !== -1) commissions[idx] = updated;
+        await ArtEX_Auth.refreshMe();
+        ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
+        ArtEX_Auth.toast(`Статус обновлён: ${formatStatus(newStatus)}`, 'success');
         await selectCommission(currentCommission.id);
       } catch (err) {
-        alert('Ошибка смены статуса: ' + err.message);
+        ArtEX_Auth.toast(err.message || 'Ошибка смены статуса', 'error');
       }
     }
 
+    let pendingDeliverDataUrl = '';
+    document.getElementById('deliver-file').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const errEl = document.getElementById('modal-deliver-error');
+      errEl.textContent = '';
+      if (!file) { pendingDeliverDataUrl = ''; return; }
+      try {
+        pendingDeliverDataUrl = await ArtEX_Auth.compressImageFile(file, 1200, 0.82);
+        ArtEX_Auth.toast('Превью загружено, нажмите «Отправить превью»', 'info');
+      } catch (err) {
+        pendingDeliverDataUrl = '';
+        errEl.textContent = err.message;
+      }
+    });
+
     function openDeliverModal() {
+      pendingDeliverDataUrl = '';
+      document.getElementById('deliver-file').value = '';
       document.getElementById('modal-deliver-error').textContent = '';
-      document.getElementById('deliver-url').value = (currentCommission && currentCommission.delivery && currentCommission.delivery.previewUrl) || '';
+      document.getElementById('deliver-url').value = '';
       document.getElementById('deliver-comment').value = '';
       document.getElementById('modal-deliver').style.display = 'flex';
     }
@@ -740,16 +771,17 @@
     async function submitDeliveryOrder() {
       const errEl = document.getElementById('modal-deliver-error');
       errEl.textContent = '';
-      const previewUrl = document.getElementById('deliver-url').value.trim();
+      const previewUrl = pendingDeliverDataUrl || document.getElementById('deliver-url').value.trim();
       const comment = document.getElementById('deliver-comment').value.trim();
       if (!previewUrl) {
-        errEl.textContent = 'Укажите ссылку на превью работы';
+        errEl.textContent = 'Выберите файл превью или вставьте ссылку URL';
         return;
       }
       try {
         const updated = await ArtEX_API.commissions.submitDelivery(currentCommission.id, previewUrl, comment);
         currentCommission = updated;
         closeDeliverModal();
+        ArtEX_Auth.toast('Работа сдана на проверку заказчику!', 'success');
         await selectCommission(currentCommission.id);
       } catch (err) {
         errEl.textContent = err.message || 'Ошибка сдачи работы';
