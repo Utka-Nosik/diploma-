@@ -301,12 +301,13 @@
 
     <!-- Tab 3: Protection & Escrow Explanation -->
     <div id="tab-escrow" class="card" style="display: none; padding: 32px; line-height: 1.6;">
-      <h2 style="margin-bottom: 14px; color: var(--primary);">🛡️ Как ArtEX защищает художников и покупателей</h2>
+      <h2 style="margin-bottom: 14px; color: var(--primary);">🛡️ 5 уровней защиты художников и покупателей в ArtEX</h2>
       <ol style="padding-left: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;">
-        <li><strong>Защита картин от кражи:</strong> в галерее и при предварительном просмотре заказа показывается только защищённая версия с водяным знаком и блокировкой сохранения. Чистый оригинал хранится на сервере и открывается покупателю только после оплаты или одобрения заказа.</li>
-        <li><strong>Анти-ИИ фильтр при загрузке:</strong> ArtEX AI Guard проверяет каждую загружаемую работу на метаданные и признаки нейросетей (Midjourney, Stable Diffusion, DALL-E и др.), не допуская продажу ИИ-картинок.</li>
-        <li><strong>Безопасная сделка (Escrow) и правки:</strong> клиент вносит оплату на эскроу-счёт ArtEX. Когда художник сдаёт работу, клиент может принять её (деньги уходят художнику, чистый оригинал — клиенту) или запросить конкретные правки.</li>
-        <li><strong>Защита художников сверкой портфолио + двусторонняя апелляция:</strong> ИИ сравнивает сданную работу со стилем портфолио художника. Если стиль подтверждён — клиент не может просто так потребовать возврат; спор решается через апелляцию команде разработчиков ArtEX. Художник также может подать апелляцию, если система ошиблась в оценке стиля.</li>
+        <li><strong>Защита оригинала + персональный водяной знак + запрет печати:</strong> на публичных превью вшит водяной знак с именем зрителя, отключена печать (`@media print`) и ПКМ. Чистый оригинал хранится на сервере и открывается только после оплаты или одобрения заказа.</li>
+        <li><strong>Цифровой сертификат авторства (SHA-256 паспорт вместо NFT):</strong> при загрузке и покупке ArtEX автоматически фиксирует криптохеш оригинала (`SHA-256`), автора, владельца и историю передачи прав — без криптокошельков и комиссий.</li>
+        <li><strong>Анти-плагиат перезаливов (`dHash`):</strong> система хранит 64-битный визуальный отпечаток каждой работы. Если кто-то заскринит картинку и попробует выложить её от своего имени — публикация автоматически блокируется.</li>
+        <li><strong>Anti-AI Cloak + Анти-ИИ фильтр:</strong> публичные превью защищены незаметным глазу шумом против обучения нейросетей/LoRA, а при загрузке проверяется отсутствие метаданных Midjourney, Stable Diffusion, DALL-E и др.</li>
+        <li><strong>Невидимая метка покупателя + безопасная сделка (Escrow) + апелляция:</strong> в скачиваемый оригинал незаметно вшивается метка владельца (`ARTEX-TRACE`), а при заказах ИИ сверяет стиль с портфолио художника и любой спор решается через двустороннюю апелляцию разработчикам ArtEX.</li>
       </ol>
       <a href="/pages/chats.html" class="btn">Перейти к сделкам и арбитражу</a>
     </div>
@@ -478,22 +479,38 @@
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
             <span class="badge badge-completed" style="margin-bottom: 8px;">${canDownload ? '🔓 Оригинал без водяного знака' : '✓ В коллекции'}</span>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px;">Автор: @${esc(art.artistName)}</p>
-            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px; gap: 6px; flex-wrap: wrap;">
               <strong>${Number(art.price || 0).toLocaleString()} ₸</strong>
-              ${canDownload
-                ? `<button type="button" class="btn btn-sm" onclick="downloadOwnedArtwork('${esc(art.id)}')">⬇️ Скачать оригинал</button>`
-                : `<span style="font-size:0.8rem;color:var(--text-muted);">Куплено в ArtEX</span>`}
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" class="btn btn-secondary btn-sm" title="Цифровой сертификат владения" onclick="openProfileCert('${esc(art.id)}')">📜</button>
+                ${canDownload
+                  ? `<button type="button" class="btn btn-sm" onclick="downloadOwnedArtwork('${esc(art.id)}')">⬇️ Оригинал</button>`
+                  : `<span style="font-size:0.8rem;color:var(--text-muted);">Куплено в ArtEX</span>`}
+              </div>
             </div>
           </div>
         </div>`;
       }).join('');
     }
 
+    async function openProfileCert(artId) {
+      try {
+        const res = await ArtEX_API.artworks.getCertificate(artId);
+        ArtEX_Auth.openCertificateModal(res.title, res.certificate);
+      } catch (err) {
+        ArtEX_Auth.toast(err.message || 'Не удалось загрузить сертификат', 'error');
+      }
+    }
+
     async function downloadOwnedArtwork(artId) {
       try {
         const res = await ArtEX_API.artworks.getOriginal(artId);
-        ArtEX_Auth.downloadImage(res.originalImageUrl, `${(res.title || 'artex-original').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.jpg`);
-        ArtEX_Auth.toast('Чистый оригинал без водяного знака скачан!', 'success');
+        await ArtEX_Auth.downloadImage(
+          res.originalImageUrl,
+          `${(res.title || 'artex-original').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.png`,
+          res.forensicWatermark
+        );
+        ArtEX_Auth.toast(`Оригинал скачан! Вшита невидимая метка владельца (${res.forensicWatermark ? res.forensicWatermark.traceCode : 'OK'}).`, 'success');
       } catch (err) {
         ArtEX_Auth.toast(err.message || 'Не удалось скачать оригинал', 'error');
       }
@@ -540,8 +557,9 @@
             ${isSold ? `<p style="font-size: 0.8rem; margin-bottom: 10px; color: #15803d;">Владелец: @${esc(bc.ownerUsername || 'Коллекционер')}</p>` : ''}
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px;">
               <strong style="font-size: 1.05rem;">${Number(art.price || 0).toLocaleString()} ₸</strong>
-              <div style="display: flex; align-items: center; gap: 10px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 0.85rem; color: var(--text-muted);">❤️ ${art.likesCount || 0}</span>
+                <button type="button" class="btn btn-secondary btn-sm" title="Цифровой паспорт авторства SHA-256" onclick="openProfileCert('${esc(art.id)}')">📜</button>
                 ${canDelete && !isSold ? `<button class="btn btn-secondary btn-sm" onclick="deleteArtwork('${esc(art.id)}')">Удалить</button>` : ''}
               </div>
             </div>

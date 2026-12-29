@@ -52,6 +52,27 @@ const CommissionSchema = new mongoose.Schema({
       verdict: { type: String },
       summary: { type: String },
       signals: [{ type: String }]
+    },
+    protection: {
+      certificateId: { type: String, default: null },
+      originalSha256: { type: String, default: null },
+      perceptualHash: { type: String, default: null },
+      antiAiCloakApplied: { type: Boolean, default: false },
+      issuedAt: { type: String, default: null },
+      authorId: { type: String, default: null },
+      authorName: { type: String, default: null },
+      ownerId: { type: String, default: null },
+      ownerName: { type: String, default: null },
+      transferredAt: { type: String, default: null },
+      platformSeal: { type: String, default: null },
+      provenance: [
+        {
+          event: { type: String },
+          actorName: { type: String },
+          timestamp: { type: String },
+          note: { type: String }
+        }
+      ]
     }
   },
   revisions: [

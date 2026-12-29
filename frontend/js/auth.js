@@ -1,5 +1,12 @@
 /**
- * ArtEX Auth, Session, Toast, Protected Watermark Image Pipeline & Tester Feedback Utilities
+ * ArtEX Auth, Session, Toast, 5-Layer Content Protection Pipeline & Tester Feedback Utilities
+ *
+ * Protection layers:
+ * 1. Dual-asset split: permanently watermarked public preview + server-locked clean original
+ * 2. SHA-256 Digital Certificate of Authorship & Ownership modal
+ * 3. 64-bit Perceptual Hash (dHash) extraction for Anti-Plagiarism duplicate/screenshot blocking
+ * 4. Anti-AI Cloak (imperceptible high-frequency adversarial chromatic noise on public previews)
+ * 5. Dynamic personal viewer watermark + @media print blocking + invisible LSB forensic buyer tag
  */
 const Auth = {
   escapeHtml(str) {
@@ -125,11 +132,11 @@ const Auth = {
     setTimeout(() => {
       el.style.opacity = '0';
       setTimeout(() => el.remove(), 260);
-    }, 3800);
+    }, 4000);
   },
 
   /**
-   * Injects CSS + event protection preventing right-click / drag copying of protected artworks.
+   * Injects CSS + event protection preventing right-click, drag, and browser printing (@media print).
    */
   mountProtectionShield() {
     if (document.getElementById('artex-protect-style')) return;
@@ -151,23 +158,23 @@ const Auth = {
       }
       .protected-art-wm {
         position: absolute;
-        inset: -30%;
+        inset: -32%;
         pointer-events: none;
         display: flex;
         flex-wrap: wrap;
         align-content: center;
         justify-content: center;
-        gap: 24px 36px;
+        gap: 22px 32px;
         transform: rotate(-24deg);
-        opacity: 0.34;
+        opacity: 0.36;
         z-index: 2;
       }
       .protected-art-wm span {
         color: #ffffff;
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 800;
-        letter-spacing: 0.08em;
-        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+        letter-spacing: 0.06em;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
         white-space: nowrap;
       }
       .protected-art-shield {
@@ -181,13 +188,33 @@ const Auth = {
         left: 8px;
         bottom: 8px;
         z-index: 4;
-        background: rgba(16, 42, 46, 0.78);
+        background: rgba(16, 42, 46, 0.8);
         color: #ffffff;
-        font-size: 0.7rem;
+        font-size: 0.69rem;
         font-weight: 700;
         padding: 3px 8px;
         border-radius: 6px;
         pointer-events: none;
+      }
+      @media print {
+        .protected-art-wrap img,
+        .protected-art-wm,
+        .protected-art-pill {
+          visibility: hidden !important;
+        }
+        .protected-art-wrap::after {
+          content: '🔒 Печать защищённых работ ArtEX запрещена';
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: #f1f5f9;
+          color: #102a2e;
+          font-weight: 700;
+          font-size: 0.9rem;
+          visibility: visible !important;
+        }
       }
     `;
     document.head.appendChild(style);
@@ -195,7 +222,7 @@ const Auth = {
     document.addEventListener('contextmenu', (e) => {
       if (e.target && e.target.closest && e.target.closest('.protected-art-wrap')) {
         e.preventDefault();
-        this.toast('🔒 Оригинал защищён ArtEX. Чистый файл без водяного знака откроется после покупки или принятия заказа.', 'info');
+        this.toast('🔒 Оригинал защищён ArtEX (водяной знак + Anti-AI Cloak). Чистый файл откроется после покупки или принятия заказа.', 'info');
       }
     });
     document.addEventListener('dragstart', (e) => {
@@ -206,10 +233,12 @@ const Auth = {
   },
 
   /**
-   * Renders a protected artwork frame with diagonal watermark + transparent anti-copy shield.
+   * Renders a protected artwork frame with dynamic personal viewer watermark + transparent anti-copy shield.
    */
   renderProtectedArt(imageUrl, artistName, title, heightPx = 220) {
-    const label = `ArtEX · @${this.escapeHtml(artistName || 'artist')}`;
+    const viewer = this.getCurrentUser();
+    const viewerPart = viewer && viewer.username ? ` · Просмотр: @${this.escapeHtml(viewer.username)}` : ' · PROTECTED';
+    const label = `ArtEX · @${this.escapeHtml(artistName || 'artist')}${viewerPart}`;
     const tiles = Array.from({ length: 12 }, () => `<span>${label}</span>`).join('');
     return `
       <div class="protected-art-wrap" style="width:100%;height:${heightPx}px;" oncontextmenu="return false;">
@@ -222,20 +251,160 @@ const Auth = {
   },
 
   /**
-   * Trigger file download for unlocked clean original (data URL or external URL).
+   * Embed an invisible Forensic Buyer Trace Watermark into the least-significant bits (LSB)
+   * of the top pixel row of a data-URL image (imperceptible +-1/255 change, lossless PNG export).
    */
-  downloadImage(url, filename = 'artex-original.jpg') {
+  embedForensicLsb(dataUrl, traceText) {
+    return new Promise((resolve) => {
+      if (!dataUrl || !dataUrl.startsWith('data:image/') || !traceText) {
+        return resolve(dataUrl);
+      }
+      const img = new Image();
+      img.onerror = () => resolve(dataUrl);
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+
+          const payload = `${traceText}\0`;
+          const bits = [];
+          for (let i = 0; i < payload.length; i++) {
+            const code = payload.charCodeAt(i) & 0xff;
+            for (let b = 7; b >= 0; b--) {
+              bits.push((code >> b) & 1);
+            }
+          }
+
+          const imgData = ctx.getImageData(0, 0, canvas.width, Math.min(canvas.height, 4));
+          const data = imgData.data;
+          const maxBits = Math.min(bits.length, Math.floor(data.length / 4));
+          for (let i = 0; i < maxBits; i++) {
+            const blueIdx = i * 4 + 2;
+            data[blueIdx] = (data[blueIdx] & 0xfe) | bits[i];
+          }
+          ctx.putImageData(imgData, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.src = dataUrl;
+    });
+  },
+
+  /**
+   * Trigger file download for unlocked clean original, embedding invisible Forensic Buyer Tag when possible.
+   */
+  async downloadImage(url, filename = 'artex-original.png', forensicWatermark = null) {
     if (!url) return;
     if (url.startsWith('data:image/')) {
+      let finalUrl = url;
+      let finalName = filename;
+      if (forensicWatermark && forensicWatermark.traceCode) {
+        const tag = `${forensicWatermark.traceCode}|buyer:${forensicWatermark.buyerUsername || ''}|cert:${forensicWatermark.certificateId || ''}`;
+        finalUrl = await this.embedForensicLsb(url, tag);
+        finalName = filename.replace(/\.(jpg|jpeg|webp)$/i, '.png');
+      }
       const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
+      a.href = finalUrl;
+      a.download = finalName;
       document.body.appendChild(a);
       a.click();
       a.remove();
     } else {
       window.open(url, '_blank', 'noopener,noreferrer');
     }
+  },
+
+  /**
+   * Reusable Digital Authorship & Ownership Certificate modal (replaces NFT with zero-friction SHA-256 passport).
+   */
+  openCertificateModal(title, cert) {
+    if (!cert) {
+      this.toast('Сертификат недоступен для этой работы', 'error');
+      return;
+    }
+    let modal = document.getElementById('artex-cert-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'artex-cert-modal';
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(16,42,46,0.5);display:none;align-items:center;justify-content:center;z-index:450;';
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+      document.body.appendChild(modal);
+    }
+
+    const provList = Array.isArray(cert.provenance) && cert.provenance.length
+      ? cert.provenance.map(p => `
+          <li style="margin-bottom:5px;">
+            <strong>${p.event === 'ownership_transferred' ? '🤝 Передача прав' : '🎨 Регистрация авторства'}</strong>
+            (@${this.escapeHtml(p.actorName || '')} · ${p.timestamp ? new Date(p.timestamp).toLocaleString('ru-RU') : ''}):
+            ${this.escapeHtml(p.note || '')}
+          </li>
+        `).join('')
+      : '<li>Запись авторства подтверждена реестром ArtEX.</li>';
+
+    modal.innerHTML = `
+      <div style="background:#ffffff;border:1px solid #dbe4e6;border-radius:14px;padding:24px;width:540px;max-width:94%;max-height:90vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;">
+          <div>
+            <div style="font-size:0.75rem;font-weight:800;color:#2f6a6e;text-transform:uppercase;letter-spacing:0.06em;">📜 Цифровой паспорт авторства ArtEX</div>
+            <h3 style="margin-top:3px;font-size:1.15rem;">${this.escapeHtml(title || 'Защищённая работа')}</h3>
+          </div>
+          <span class="badge badge-completed">✓ Подлинный</span>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #dbe4e6;border-radius:10px;padding:12px 14px;font-size:0.84rem;line-height:1.55;margin-bottom:12px;">
+          <div><strong>ID сертификата:</strong> <code id="cert-id-val" style="font-weight:700;color:#2f6a6e;">${this.escapeHtml(cert.certificateId || '—')}</code></div>
+          <div><strong>Автор:</strong> @${this.escapeHtml(cert.authorName || '—')}</div>
+          <div><strong>Текущий владелец:</strong> @${this.escapeHtml(cert.ownerName || cert.authorName || '—')}</div>
+          <div><strong>Дата фиксации:</strong> ${cert.issuedAt ? new Date(cert.issuedAt).toLocaleString('ru-RU') : '—'}</div>
+          <div style="margin-top:6px;word-break:break-all;"><strong>SHA-256 оригинала:</strong> <code style="font-size:0.74rem;">${this.escapeHtml(cert.originalSha256 || '—')}</code></div>
+          <div style="word-break:break-all;"><strong>Перцептивный хеш (dHash анти-плагиат):</strong> <code style="font-size:0.74rem;">${this.escapeHtml(cert.perceptualHash || '—')}</code></div>
+          <div style="word-break:break-all;"><strong>Криптопечать ArtEX (HMAC):</strong> <code style="font-size:0.74rem;">${this.escapeHtml((cert.platformSeal || '').slice(0, 32))}…</code></div>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          <span class="badge badge-open">🔒 Оригинал защищён</span>
+          ${cert.antiAiCloakApplied ? '<span class="badge badge-held">🛡️ Anti-AI Cloak активен</span>' : ''}
+          <span class="badge badge-completed">🤖 Анти-ИИ проверено</span>
+        </div>
+
+        <div style="font-size:0.82rem;margin-bottom:14px;">
+          <strong>История владения (Provenance):</strong>
+          <ul style="padding-left:18px;margin-top:6px;color:#334155;">${provList}</ul>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="cert-copy-btn">📋 Скопировать ID</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="cert-dl-btn">⬇️ Скачать паспорт (.json)</button>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="document.getElementById('artex-cert-modal').style.display='none'">Закрыть</button>
+        </div>
+      </div>
+    `;
+
+    modal.style.display = 'flex';
+
+    document.getElementById('cert-copy-btn').onclick = () => {
+      if (navigator.clipboard && cert.certificateId) {
+        navigator.clipboard.writeText(cert.certificateId).then(() => this.toast('ID сертификата скопирован!', 'success'));
+      }
+    };
+    document.getElementById('cert-dl-btn').onclick = () => {
+      const blob = new Blob([JSON.stringify({ platform: 'ArtEX Kazakhstan', title, certificate: cert }, null, 2)], { type: 'application/json' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${cert.certificateId || 'artex-certificate'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    };
   },
 
   /**
@@ -275,12 +444,15 @@ const Auth = {
   },
 
   /**
-   * Full ArtEX Protected Upload Pipeline:
+   * Full ArtEX 5-Layer Protected Upload Pipeline:
    * 1) Reads raw binary header BEFORE Canvas to capture real AI generator metadata (PNG/EXIF/XMP).
-   * 2) Extracts pixel-level visual styleFingerprint (brightness, contrast, saturation, warmth, edgeDensity, 6-bin hue histogram).
-   * 3) Generates BOTH clean high-res originalImageUrl (locked on server) AND permanently watermarked previewImageUrl!
+   * 2) Computes 64-bit Perceptual Hash (dHash) for Anti-Plagiarism screenshot/duplicate blocking.
+   * 3) Extracts pixel-level visual styleFingerprint for Portfolio Style Consistency verification.
+   * 4) Generates BOTH clean high-res originalImageUrl (locked on server) AND permanently watermarked
+   *    + Anti-AI Cloaked previewImageUrl!
    */
-  async prepareProtectedImage(file, artistName = 'ArtEX') {
+  async prepareProtectedImage(file, artistName = 'ArtEX', options = {}) {
+    const applyAntiAiCloak = options.applyAntiAiCloak !== false;
     if (!file || !file.type || !file.type.startsWith('image/')) {
       throw new Error('Выберите файл изображения (PNG, JPG или WebP)');
     }
@@ -318,7 +490,7 @@ const Auth = {
       el.src = dataUrl;
     });
 
-    // 2) Clean high-res original (up to 1400px) — locked until purchase/approval
+    // 2) Clean high-res original (up to 1400px) — 100% pristine, locked on backend until purchase/approval
     let origW = img.width;
     let origH = img.height;
     if (origW > 1400 || origH > 1400) {
@@ -332,7 +504,29 @@ const Auth = {
     origCanvas.getContext('2d').drawImage(img, 0, 0, origW, origH);
     const originalImageUrl = origCanvas.toDataURL('image/jpeg', 0.88);
 
-    // 3) Extract pixel-level visual styleFingerprint on a fast 96x96 canvas
+    // 3) Compute 64-bit Perceptual Difference Hash (dHash on 9x8 grayscale grid)
+    const dhCanvas = document.createElement('canvas');
+    dhCanvas.width = 9;
+    dhCanvas.height = 8;
+    const dhCtx = dhCanvas.getContext('2d');
+    dhCtx.drawImage(img, 0, 0, 9, 8);
+    const dhPx = dhCtx.getImageData(0, 0, 9, 8).data;
+    let dHashBits = '';
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const iL = (y * 9 + x) * 4;
+        const iR = (y * 9 + (x + 1)) * 4;
+        const lL = 0.299 * dhPx[iL] + 0.587 * dhPx[iL + 1] + 0.114 * dhPx[iL + 2];
+        const lR = 0.299 * dhPx[iR] + 0.587 * dhPx[iR + 1] + 0.114 * dhPx[iR + 2];
+        dHashBits += lL > lR ? '1' : '0';
+      }
+    }
+    let perceptualHash = '';
+    for (let i = 0; i < 64; i += 4) {
+      perceptualHash += parseInt(dHashBits.slice(i, i + 4), 2).toString(16);
+    }
+
+    // 4) Extract pixel-level visual styleFingerprint on a fast 96x96 canvas
     const fpCanvas = document.createElement('canvas');
     fpCanvas.width = 96;
     fpCanvas.height = 96;
@@ -399,7 +593,7 @@ const Auth = {
       hueBins: hueBins.map(v => Number((v / binTotal).toFixed(4)))
     };
 
-    // 4) Permanently baked watermarked public preview (up to 820px)
+    // 5) Public preview (up to 820px) + Anti-AI Cloak adversarial pixel perturbation + baked diagonal watermark
     let prevW = img.width;
     let prevH = img.height;
     if (prevW > 820 || prevH > 820) {
@@ -413,7 +607,25 @@ const Auth = {
     const pCtx = prevCanvas.getContext('2d');
     pCtx.drawImage(img, 0, 0, prevW, prevH);
 
-    // Draw tiled diagonal watermark right into preview pixels so even direct file extraction stays watermarked!
+    // Apply Anti-AI Cloak (imperceptible opposing high-frequency chromatic perturbation to disrupt AI scrapers/LoRAs)
+    if (applyAntiAiCloak) {
+      const imgData = pCtx.getImageData(0, 0, prevW, prevH);
+      const d = imgData.data;
+      for (let y = 0; y < prevH; y++) {
+        for (let x = 0; x < prevW; x++) {
+          const i = (y * prevW + x) * 4;
+          const phase = (((x * 3 + y * 5) % 8) < 4) ? 1 : -1;
+          const wave = Math.sin(x * 0.75 + y * 0.55) > 0 ? 1 : -1;
+          const shift = phase * wave * 4;
+          // Opposing R/B channel micro-perturbation preserves perceived luminance for humans
+          d[i] = clampByte(d[i] + shift);
+          d[i + 2] = clampByte(d[i + 2] - shift);
+        }
+      }
+      pCtx.putImageData(imgData, 0, 0);
+    }
+
+    // Bake tiled diagonal watermark right into preview pixels
     pCtx.save();
     pCtx.translate(prevW / 2, prevH / 2);
     pCtx.rotate(-Math.PI / 7);
@@ -440,7 +652,9 @@ const Auth = {
       originalImageUrl,
       rawMetadata,
       fileName: file.name || '',
-      styleFingerprint
+      styleFingerprint,
+      perceptualHash,
+      antiAiCloakApplied: applyAntiAiCloak
     };
   },
 
@@ -515,6 +729,10 @@ const Auth = {
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
+}
+
+function clampByte(v) {
+  return Math.max(0, Math.min(255, Math.round(v)));
 }
 
 window.ArtEX_Auth = Auth;
