@@ -415,14 +415,14 @@ router.post('/:id/deliver', authenticateToken, async (req, res, next) => {
 
     const chat = await store.ensureCommissionChat(updated);
     const aiVerdictText = aiReport.verdict === 'verified_authentic'
-      ? `✅ ИИ-проверка пройдена: НЕ ИИ (${aiReport.aiAuthenticityScore}%), совпадение со стилем портфолио художника: ${aiReport.portfolioStyleMatchScore}%.`
+      ? `✅ Проверка авторства пройдена: оригинальная работа (${aiReport.aiAuthenticityScore}%), совпадение со стилем портфолио: ${aiReport.portfolioStyleMatchScore}%.`
       : aiReport.verdict === 'style_mismatch'
-        ? `⚠️ ИИ-проверка: стиль отличается от портфолио (${aiReport.portfolioStyleMatchScore}%). Художник может подать апелляцию разработчикам, если выполнил работу строго по ТЗ.`
-        : `🚨 ИИ-проверка: обнаружены признаки ИИ-генерации (${aiReport.aiAuthenticityScore}%). Требуется замена файла или апелляция разработчикам.`;
+        ? `⚠️ Автопроверка: стиль отличается от портфолио (${aiReport.portfolioStyleMatchScore}%). Художник может подать апелляцию команде ArtEX, если выполнил работу строго по ТЗ.`
+        : `⚠️ Автопроверка: файл не прошёл проверку подлинности (${aiReport.aiAuthenticityScore}%). Требуется замена файла или апелляция с этапами работы.`;
 
     await store.addMessage(chat.id, {
       senderId: 'system',
-      senderName: 'ArtEX AI Guard',
+      senderName: 'ArtEX Validator',
       text: `📤 Художник @${updated.artistName} загрузил защищённую версию #${updated.delivery.version}.${cleanComment ? ` Комментарий: «${cleanComment}»` : ''}\n${aiVerdictText}`
     }, {
       commissionId: updated.id,

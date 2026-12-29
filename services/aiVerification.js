@@ -323,8 +323,8 @@ async function verifyArtworkAuthenticity({
     isAiSuspected,
     verdict: isAiSuspected ? 'ai_suspected' : 'authentic_human',
     summary: isAiSuspected
-      ? `Обнаружены признаки ИИ-генерации (индекс подлинности: ${score}%). Публикация ИИ-изображений запрещена правилами ArtEX.`
-      : `ИИ-проверка пройдена: работа выполнена человеком (индекс подлинности: ${score}%).`,
+      ? `Работа не прошла проверку подлинности (${score}%): обнаружены следы автоматической генерации. На ArtEX разрешены только авторские работы художников.`
+      : `Проверка подлинности пройдена: оригинальная авторская работа (${score}%).`,
     signals,
     styleFingerprint: fp
   };
@@ -372,13 +372,13 @@ async function verifyCommissionDelivery({
 
   if (authReport.isAiSuspected) {
     verdict = 'ai_suspected';
-    summary = `⚠️ Подозрение на ИИ-генерацию (подлинность ${authReport.aiAuthenticityScore}%). Художник может загрузить другую версию или подать апелляцию разработчикам ArtEX с доказательством процесса.`;
+    summary = `⚠️ Файл не прошёл проверку подлинности (${authReport.aiAuthenticityScore}%). Художник может загрузить другую версию или подать апелляцию команде ArtEX с этапами работы (WIP/слои).`;
   } else if (!styleMatchesPortfolio) {
     verdict = 'style_mismatch';
-    summary = `⚠️ Стиль работы отличается от портфолио художника (совпадение ${portfolioStyleMatchScore}%). Если вы выполнили всё по ТЗ клиента — подайте апелляцию на ручную проверку разработчикам ArtEX.`;
+    summary = `⚠️ Стиль работы отличается от портфолио художника (совпадение ${portfolioStyleMatchScore}%). Если вы выполнили всё по ТЗ клиента — подайте апелляцию на ручную проверку команде ArtEX.`;
   } else {
     verdict = 'verified_authentic';
-    summary = `✅ ИИ-проверка пройдена: авторская работа человека (${authReport.aiAuthenticityScore}%), стиль совпадает с портфолио художника (${portfolioStyleMatchScore}%). Художник защищён от необоснованного возврата.`;
+    summary = `✅ Проверка пройдена: оригинальная авторская работа (${authReport.aiAuthenticityScore}%), стиль совпадает с портфолио художника (${portfolioStyleMatchScore}%). Художник защищён от необоснованного возврата.`;
   }
 
   return {
