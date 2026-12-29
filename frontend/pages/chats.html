@@ -899,8 +899,8 @@
       }
 
       const thumbHtml = unlocked
-        ? `<img src="${esc(d.originalUrl || d.previewUrl)}" alt="Готовая работа" style="width:136px;height:112px;object-fit:contain;background:#eef3f5;display:block;">`
-        : ArtEX_Auth.renderProtectedArt(d.previewUrl, commission.artistName, commission.title, 112);
+        ? ArtEX_Auth.renderUnlockedArtCard(d.originalUrl || d.previewUrl, commission.title, 108, 'onclick="openProtectedPreview()"')
+        : ArtEX_Auth.renderProtectedArt(d.previewUrl, commission.artistName, commission.title, 108, 'onclick="openProtectedPreview()"', { hideCorner: true });
 
       const certBtn = d.protection && d.protection.certificateId
         ? `<button type="button" class="btn btn-sm btn-secondary" onclick="openCommissionCert()">📜 Сертификат</button>`
@@ -934,14 +934,22 @@
 
     function openProtectedPreview() {
       if (!currentCommission || !currentCommission.delivery) return;
-      document.getElementById('preview-modal-title').textContent = `🔒 Защищённый просмотр — ${currentCommission.title}`;
-      document.getElementById('preview-modal-body').innerHTML = `
-        ${ArtEX_Auth.renderProtectedArt(currentCommission.delivery.previewUrl, currentCommission.artistName, currentCommission.title, 'auto')}
-        <p style="font-size:0.8rem;color:var(--text-muted);margin-top:10px;">
-          Оригинал без водяного знака откроется автоматически после того, как вы нажмёте «Одобрить и перевести оплату художнику».
-        </p>
-      `;
-      document.getElementById('modal-preview').style.display = 'flex';
+      const d = currentCommission.delivery;
+      const unlocked = Boolean(d.hasUnlockedOriginal && currentCommission.status === 'completed');
+      ArtEX_Auth.openArtViewer({
+        imageUrl: unlocked ? (d.originalUrl || d.previewUrl) : d.previewUrl,
+        artistName: currentCommission.artistName,
+        title: currentCommission.title,
+        meta: `Художник: @${currentCommission.artistName} · Версия #${d.version || 1}`,
+        description: d.comment || '',
+        footerNote: unlocked
+          ? '🔓 Оригинал без водяного знака открыт после завершения сделки.'
+          : '🔒 Оригинал без водяного знака откроется автоматически после того, как вы одобрите работу.',
+        isUnlocked: unlocked,
+        actionsHtml: unlocked
+          ? `<button type="button" class="btn btn-sm" onclick="downloadCommissionOriginal('${esc(currentCommission.id)}')">⬇️ Скачать оригинал</button>`
+          : ''
+      });
     }
 
     function openCommissionCert() {

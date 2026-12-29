@@ -462,6 +462,27 @@
       }
     }
 
+    const profileArtMap = {};
+
+    function openProfileArtViewer(artId, isUnlocked) {
+      const art = profileArtMap[artId];
+      if (!art) return;
+      const imgUrl = isUnlocked && art.originalImageUrl ? art.originalImageUrl : art.imageUrl;
+      ArtEX_Auth.openArtViewer({
+        imageUrl: imgUrl,
+        artistName: art.artistName,
+        title: art.title,
+        meta: `Автор: @${art.artistName} · ${Number(art.price || 0).toLocaleString()} ₸`,
+        description: art.description || '',
+        footerNote: isUnlocked ? '🔓 Оригинал без водяного знака (в вашей коллекции)' : '',
+        isUnlocked: Boolean(isUnlocked),
+        actionsHtml: `
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openProfileCert('${esc(art.id)}')">📜 Паспорт авторства</button>
+          ${isUnlocked ? `<button type="button" class="btn btn-sm" onclick="downloadOwnedArtwork('${esc(art.id)}')">⬇️ Скачать оригинал</button>` : ''}
+        `
+      });
+    }
+
     function renderOwnedArtworks(artworks, canDownload) {
       const container = document.getElementById('tab-owned');
       if (artworks.length === 0) {
@@ -469,15 +490,13 @@
         return;
       }
       container.innerHTML = artworks.map(art => {
+        profileArtMap[art.id] = art;
         const displayImg = canDownload && art.originalImageUrl ? art.originalImageUrl : art.imageUrl;
         return `
         <div class="card">
           ${canDownload
-            ? `<div style="position:relative;width:100%;height:280px;background:#eef3f5;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;" onclick="window.open('${esc(displayImg)}','_blank','noopener,noreferrer')">
-                 <div style="position:absolute;inset:-16px;background:url('${esc(displayImg).replace(/'/g, '%27')}') center/cover no-repeat;filter:blur(18px);opacity:0.28;transform:scale(1.08);"></div>
-                 <img src="${esc(displayImg)}" alt="${esc(art.title)}" style="position:relative;z-index:1;width:100%;height:100%;object-fit:contain;">
-               </div>`
-            : ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 280)}
+            ? ArtEX_Auth.renderUnlockedArtCard(displayImg, art.title, 230, `onclick="openProfileArtViewer('${esc(art.id)}', true)"`)
+            : ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 230, `onclick="openProfileArtViewer('${esc(art.id)}', false)"`)}
           <div style="padding: 16px;">
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
             <span class="badge badge-completed" style="margin-bottom: 8px;">${canDownload ? '🔓 Оригинал без водяного знака' : '✓ В коллекции'}</span>
@@ -545,11 +564,12 @@
       }
 
       container.innerHTML = artworks.map(art => {
+        profileArtMap[art.id] = art;
         const bc = art.blockchain || {};
         const isSold = Boolean(bc.isSold);
         return `
         <div class="card">
-          ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 280)}
+          ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 230, `onclick="openProfileArtViewer('${esc(art.id)}', false)"`)}
           <div style="padding: 16px;">
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">

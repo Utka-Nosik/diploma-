@@ -351,22 +351,6 @@
     </div>
   </div>
 
-  <!-- Modal: Artwork Large Preview Lightbox -->
-  <div class="modal-overlay" id="modal-art-lightbox" onclick="if(event.target===this)this.style.display='none'">
-    <div class="modal-box" style="width: 680px; padding: 20px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
-        <div>
-          <strong id="lb-title" style="font-size:1.08rem;"></strong>
-          <div id="lb-meta" style="font-size:0.82rem;color:var(--text-muted);"></div>
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-art-lightbox').style.display='none'">Закрыть</button>
-      </div>
-      <div id="lb-image-wrap"></div>
-      <p id="lb-desc" style="font-size:0.86rem;color:var(--text-muted);margin:10px 0;"></p>
-      <div id="lb-actions" style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;"></div>
-    </div>
-  </div>
-
   <!-- Modal: Buy Artwork (2-Step Confirmation with preview & checkbox) -->
   <div class="modal-overlay" id="modal-buy">
     <div class="modal-box">
@@ -458,7 +442,7 @@
 
         return `
           <div class="card">
-            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 280, `onclick="openArtLightbox('${esc(art.id)}')"`)}
+            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 230, `onclick="openArtLightbox('${esc(art.id)}')"`)}
             <div class="art-card-body">
               <div class="art-header">
                 <span class="art-title">${esc(art.title)}</span>
@@ -543,15 +527,17 @@
       const isSold = Boolean(bc.isSold);
       const isOwnerArtist = Boolean(activeUser && activeUser.id === art.artistId);
 
-      document.getElementById('lb-title').textContent = art.title;
-      document.getElementById('lb-meta').textContent = `Автор: @${art.artistName} · ${art.category} · ${Number(art.price || 0).toLocaleString()} ₸`;
-      document.getElementById('lb-image-wrap').innerHTML = ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 'auto');
-      document.getElementById('lb-desc').textContent = art.description || '';
-      document.getElementById('lb-actions').innerHTML = `
-        <button type="button" class="btn btn-secondary btn-sm" onclick="openArtworkCert('${esc(art.id)}')">📜 Паспорт авторства</button>
-        ${!isSold && !isOwnerArtist ? `<button type="button" class="btn btn-sm" onclick="document.getElementById('modal-art-lightbox').style.display='none'; openBuyModal('${esc(art.id)}');">Купить за ${Number(art.price || 0).toLocaleString()} ₸</button>` : ''}
-      `;
-      document.getElementById('modal-art-lightbox').style.display = 'flex';
+      ArtEX_Auth.openArtViewer({
+        imageUrl: art.imageUrl,
+        artistName: art.artistName,
+        title: art.title,
+        meta: `Автор: @${art.artistName} · ${art.category} · ${Number(art.price || 0).toLocaleString()} ₸`,
+        description: art.description || '',
+        actionsHtml: `
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openArtworkCert('${esc(art.id)}')">📜 Паспорт авторства</button>
+          ${!isSold && !isOwnerArtist ? `<button type="button" class="btn btn-sm" onclick="ArtEX_Auth.closeArtViewer(); openBuyModal('${esc(art.id)}');">Купить за ${Number(art.price || 0).toLocaleString()} ₸</button>` : ''}
+        `
+      });
     }
 
     function openBuyModal(artId) {
@@ -609,7 +595,7 @@
       previewEl.innerHTML = `
         <div style="display:flex;gap:12px;align-items:center;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px;">
           <div style="width:88px;flex-shrink:0;border-radius:6px;overflow:hidden;">
-            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 66)}
+            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 66, '', { hideZoom: true, hideCorner: true })}
           </div>
           <div>
             <div style="font-weight:700;font-size:0.95rem;">${esc(art.title)}</div>

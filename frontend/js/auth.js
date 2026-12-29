@@ -149,33 +149,35 @@ const Auth = {
         user-select: none;
         -webkit-user-select: none;
         background: #eef3f5;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .protected-art-bg {
-        position: absolute;
-        inset: -16px;
-        background-position: center;
-        background-size: cover;
-        filter: blur(18px) saturate(1.1);
-        opacity: 0.28;
-        transform: scale(1.08);
-        pointer-events: none;
-        z-index: 0;
       }
       .protected-art-wrap img {
         position: relative;
         z-index: 1;
         display: block;
-        max-width: 100%;
-        max-height: 100%;
         width: 100%;
         height: 100%;
-        object-fit: contain;
+        object-fit: cover;
         pointer-events: none;
         -webkit-user-drag: none;
         user-select: none;
+      }
+      .protected-art-wrap.viewer-fit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        border-radius: 10px;
+        background: #0f172a;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, 0.22);
+      }
+      .protected-art-wrap.viewer-fit img {
+        width: auto;
+        height: auto;
+        max-width: min(740px, 84vw);
+        max-height: 66vh;
+        object-fit: contain;
       }
       .protected-art-wm {
         position: absolute;
@@ -185,9 +187,9 @@ const Auth = {
         flex-wrap: wrap;
         align-content: space-around;
         justify-content: space-around;
-        gap: 64px 96px;
+        gap: 60px 88px;
         transform: rotate(-22deg);
-        opacity: 0.13;
+        opacity: 0.14;
         z-index: 2;
       }
       .protected-art-wm span {
@@ -195,7 +197,7 @@ const Auth = {
         font-size: 0.72rem;
         font-weight: 700;
         letter-spacing: 0.08em;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48);
         white-space: nowrap;
       }
       .protected-art-shield {
@@ -209,17 +211,118 @@ const Auth = {
         right: 8px;
         bottom: 6px;
         z-index: 4;
-        color: rgba(255, 255, 255, 0.72);
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+        color: rgba(255, 255, 255, 0.76);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
         font-size: 0.64rem;
         font-weight: 600;
         letter-spacing: 0.02em;
         pointer-events: none;
       }
+      .protected-art-zoom {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 5;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(15, 23, 42, 0.56);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: zoom-in;
+        padding: 0;
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+      .protected-art-wrap:hover .protected-art-zoom,
+      .protected-art-zoom:hover {
+        background: rgba(15, 23, 42, 0.82);
+        transform: scale(1.06);
+      }
+      .artex-viewer-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 500;
+        background: rgba(12, 20, 26, 0.72);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .artex-viewer-card {
+        display: flex;
+        flex-direction: column;
+        width: fit-content;
+        min-width: min(360px, 90vw);
+        max-width: min(780px, 92vw);
+        max-height: 90vh;
+        background: #ffffff;
+        border: 1px solid #dbe4e6;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+      }
+      .artex-viewer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 16px;
+        border-bottom: 1px solid #e6eef0;
+        background: #ffffff;
+      }
+      .artex-viewer-close {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid #dbe4e6;
+        background: #f8fafc;
+        color: #102a2e;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .artex-viewer-close:hover {
+        background: #eef3f5;
+      }
+      .artex-viewer-stage {
+        padding: 14px;
+        background: #f1f5f7;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .artex-viewer-foot {
+        padding: 12px 16px;
+        border-top: 1px solid #e6eef0;
+        background: #ffffff;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .artex-viewer-desc {
+        width: 0;
+        min-width: 100%;
+        font-size: 0.82rem;
+        color: #52696e;
+        line-height: 1.4;
+      }
       @media print {
         .protected-art-wrap img,
         .protected-art-wm,
-        .protected-art-corner {
+        .protected-art-corner,
+        .protected-art-zoom {
           visibility: hidden !important;
         }
         .protected-art-wrap::after {
@@ -252,12 +355,15 @@ const Auth = {
     });
   },
 
+  _zoomIconSvg() {
+    return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`;
+  },
+
   /**
-   * Renders a clean, unobtrusive protected artwork frame:
-   * artwork stays crisp and clearly visible while keeping anti-copy shield,
-   * delicate watermark, and subtle viewer corner trace.
+   * Renders a crisp edge-to-edge card artwork frame (no blurred sidebars)
+   * with subtle watermark, anti-copy shield, and corner zoom button.
    */
-  renderProtectedArt(imageUrl, artistName, title, heightPx = 270, clickHandlerAttr = '') {
+  renderProtectedArt(imageUrl, artistName, title, heightPx = 230, clickHandlerAttr = '', options = {}) {
     const viewer = this.getCurrentUser();
     const cornerText = viewer && viewer.username
       ? `ArtEX · @${this.escapeHtml(viewer.username)}`
@@ -266,21 +372,116 @@ const Auth = {
     const tiles = Array.from({ length: 4 }, () => `<span>${label}</span>`).join('');
     const cursorStyle = clickHandlerAttr ? 'cursor:zoom-in;' : '';
     const safeUrl = this.escapeHtml(imageUrl);
-    const sizeStyle = heightPx === 'auto'
-      ? 'width:100%;max-height:72vh;min-height:220px;'
-      : `width:100%;height:${heightPx}px;`;
-    const imgStyle = heightPx === 'auto'
-      ? 'width:100%;height:auto;max-height:72vh;object-fit:contain;'
-      : 'width:100%;height:100%;object-fit:contain;';
+    const showZoom = Boolean(clickHandlerAttr) && !options.hideZoom;
+    const showCorner = !options.hideCorner;
     return `
-      <div class="protected-art-wrap" style="${sizeStyle}${cursorStyle}" oncontextmenu="return false;" ${clickHandlerAttr}>
-        <div class="protected-art-bg" style="background-image:url('${safeUrl.replace(/'/g, '%27')}');" aria-hidden="true"></div>
-        <img src="${safeUrl}" alt="${this.escapeHtml(title || 'Artwork')}" draggable="false" style="${imgStyle}" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
+      <div class="protected-art-wrap" style="width:100%;height:${heightPx}px;${cursorStyle}" oncontextmenu="return false;" ${clickHandlerAttr}>
+        <img src="${safeUrl}" alt="${this.escapeHtml(title || 'Artwork')}" draggable="false" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
         <div class="protected-art-wm" aria-hidden="true">${tiles}</div>
         <div class="protected-art-shield" aria-hidden="true"></div>
-        <span class="protected-art-corner">${cornerText}</span>
+        ${showZoom ? `<button type="button" class="protected-art-zoom" title="Посмотреть целиком" aria-label="Увеличить работу">${this._zoomIconSvg()}</button>` : ''}
+        ${showCorner ? `<span class="protected-art-corner">${cornerText}</span>` : ''}
       </div>
     `;
+  },
+
+  /**
+   * Renders an unlocked (purchased) artwork card edge-to-edge with corner zoom button.
+   */
+  renderUnlockedArtCard(imageUrl, title, heightPx = 230, clickHandlerAttr = '') {
+    const safeUrl = this.escapeHtml(imageUrl);
+    const cursorStyle = clickHandlerAttr ? 'cursor:zoom-in;' : '';
+    return `
+      <div style="position:relative;width:100%;height:${heightPx}px;overflow:hidden;background:#eef3f5;${cursorStyle}" ${clickHandlerAttr}>
+        <img src="${safeUrl}" alt="${this.escapeHtml(title || 'Artwork')}" style="display:block;width:100%;height:100%;object-fit:cover;" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
+        ${clickHandlerAttr ? `<button type="button" class="protected-art-zoom" title="Посмотреть целиком" aria-label="Увеличить работу">${this._zoomIconSvg()}</button>` : ''}
+      </div>
+    `;
+  },
+
+  /**
+   * Opens a sleek centered floating viewer sized tightly to the full uncropped artwork
+   * (no full-page stretch, no sidebars), with subtle protective watermarks unless unlocked.
+   */
+  openArtViewer({ imageUrl, artistName, title, meta = '', description = '', footerNote = '', actionsHtml = '', isUnlocked = false }) {
+    this.mountProtectionShield();
+    const existing = document.getElementById('artex-art-viewer-modal');
+    if (existing) existing.remove();
+
+    const viewer = this.getCurrentUser();
+    const cornerText = viewer && viewer.username
+      ? `ArtEX · @${this.escapeHtml(viewer.username)}`
+      : `ArtEX · © @${this.escapeHtml(artistName || 'artist')}`;
+    const label = `ArtEX · @${this.escapeHtml(artistName || 'artist')}`;
+    const tiles = Array.from({ length: 6 }, () => `<span>${label}</span>`).join('');
+    const safeUrl = this.escapeHtml(imageUrl);
+
+    const imageBlock = isUnlocked
+      ? `
+        <div style="display:inline-flex;border-radius:10px;overflow:hidden;box-shadow:0 8px 28px rgba(15,23,42,0.18);">
+          <img src="${safeUrl}" alt="${this.escapeHtml(title || 'Artwork')}" style="display:block;width:auto;height:auto;max-width:min(740px,84vw);max-height:66vh;object-fit:contain;">
+        </div>
+      `
+      : `
+        <div class="protected-art-wrap viewer-fit" oncontextmenu="return false;">
+          <img src="${safeUrl}" alt="${this.escapeHtml(title || 'Artwork')}" draggable="false" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
+          <div class="protected-art-wm" aria-hidden="true">${tiles}</div>
+          <div class="protected-art-shield" aria-hidden="true"></div>
+          <span class="protected-art-corner">${cornerText}</span>
+        </div>
+      `;
+
+    const hasFooter = Boolean(description || footerNote || actionsHtml);
+    const modal = document.createElement('div');
+    modal.id = 'artex-art-viewer-modal';
+    modal.className = 'artex-viewer-backdrop';
+    modal.innerHTML = `
+      <div class="artex-viewer-card" role="dialog" aria-modal="true">
+        <div class="artex-viewer-head">
+          <div style="min-width:0;">
+            <div style="font-weight:800;font-size:1.02rem;color:#102a2e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHtml(title || 'Работа')}</div>
+            ${meta ? `<div style="font-size:0.8rem;color:#52696e;margin-top:2px;">${this.escapeHtml(meta)}</div>` : ''}
+          </div>
+          <button type="button" class="artex-viewer-close" id="artex-viewer-close-btn" title="Закрыть" aria-label="Закрыть">✕</button>
+        </div>
+        <div class="artex-viewer-stage">
+          ${imageBlock}
+        </div>
+        ${hasFooter ? `
+          <div class="artex-viewer-foot">
+            ${(description || footerNote) ? `
+              <div class="artex-viewer-desc">
+                ${description ? `<div>${this.escapeHtml(description)}</div>` : ''}
+                ${footerNote ? `<div style="margin-top:2px;color:#0f766e;">${this.escapeHtml(footerNote)}</div>` : ''}
+              </div>
+            ` : ''}
+            ${actionsHtml ? `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">${actionsHtml}</div>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    const close = () => {
+      document.removeEventListener('keydown', onEsc);
+      modal.remove();
+    };
+    const onEsc = (e) => {
+      if (e.key === 'Escape') close();
+    };
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) close();
+    });
+    document.addEventListener('keydown', onEsc);
+    document.body.appendChild(modal);
+
+    const closeBtn = document.getElementById('artex-viewer-close-btn');
+    if (closeBtn) closeBtn.onclick = close;
+  },
+
+  closeArtViewer() {
+    const existing = document.getElementById('artex-art-viewer-modal');
+    if (existing) existing.remove();
   },
 
   /**
