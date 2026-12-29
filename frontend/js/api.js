@@ -80,6 +80,10 @@ const api = {
     },
     getById: (id) =>
       api.request(`/artworks/${encodeURIComponent(id)}`),
+    getCertificate: (id) =>
+      api.request(`/artworks/${encodeURIComponent(id)}/certificate`),
+    verifyCertificate: (certId) =>
+      api.request(`/artworks/verify-certificate/${encodeURIComponent(certId)}`),
     getOriginal: (id) =>
       api.request(`/artworks/${encodeURIComponent(id)}/original`),
     create: (artworkData) =>

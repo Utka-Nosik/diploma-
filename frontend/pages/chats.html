@@ -902,9 +902,13 @@
         ? `<img src="${esc(d.originalUrl || d.previewUrl)}" alt="Готовая работа" style="width:136px;height:104px;object-fit:cover;display:block;">`
         : ArtEX_Auth.renderProtectedArt(d.previewUrl, commission.artistName, commission.title, 104);
 
+      const certBtn = d.protection && d.protection.certificateId
+        ? `<button type="button" class="btn btn-sm btn-secondary" onclick="openCommissionCert()">📜 Сертификат</button>`
+        : '';
+
       const actionBtn = unlocked || isArtist || isMod
-        ? `<button type="button" class="btn btn-sm" onclick="downloadCommissionOriginal('${esc(commission.id)}')">⬇️ Скачать чистый оригинал</button>`
-        : `<button type="button" class="btn btn-sm btn-secondary" onclick="openProtectedPreview()">🔍 Открыть защищённое превью</button>`;
+        ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${certBtn}<button type="button" class="btn btn-sm" onclick="downloadCommissionOriginal('${esc(commission.id)}')">⬇️ Скачать чистый оригинал</button></div>`
+        : `<div style="display:flex;gap:6px;flex-wrap:wrap;">${certBtn}<button type="button" class="btn btn-sm btn-secondary" onclick="openProtectedPreview()">🔍 Открыть защищённое превью</button></div>`;
 
       panel.style.display = 'flex';
       panel.innerHTML = `
@@ -940,11 +944,20 @@
       document.getElementById('modal-preview').style.display = 'flex';
     }
 
+    function openCommissionCert() {
+      if (!currentCommission || !currentCommission.delivery || !currentCommission.delivery.protection) return;
+      ArtEX_Auth.openCertificateModal(currentCommission.title, currentCommission.delivery.protection);
+    }
+
     async function downloadCommissionOriginal(commId) {
       try {
         const res = await ArtEX_API.commissions.downloadOriginal(commId);
-        ArtEX_Auth.downloadImage(res.originalUrl, `${(res.title || 'artex-commission').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.jpg`);
-        ArtEX_Auth.toast('Чистый оригинал без водяного знака открыт!', 'success');
+        await ArtEX_Auth.downloadImage(
+          res.originalUrl,
+          `${(res.title || 'artex-commission').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.png`,
+          res.forensicWatermark
+        );
+        ArtEX_Auth.toast(`Чистый оригинал скачан! Вшита метка владельца (${res.forensicWatermark ? res.forensicWatermark.traceCode : 'OK'}).`, 'success');
       } catch (err) {
         ArtEX_Auth.toast(err.message || 'Не удалось скачать оригинал', 'error');
       }
@@ -1166,6 +1179,8 @@
           rawMetadata: preparedDelivery ? preparedDelivery.rawMetadata : '',
           fileName: preparedDelivery ? preparedDelivery.fileName : '',
           styleFingerprint: preparedDelivery ? preparedDelivery.styleFingerprint : null,
+          perceptualHash: preparedDelivery ? preparedDelivery.perceptualHash : null,
+          antiAiCloakApplied: preparedDelivery ? preparedDelivery.antiAiCloakApplied : false,
           comment
         });
         currentCommission = updated;

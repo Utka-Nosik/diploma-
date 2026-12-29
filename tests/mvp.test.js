@@ -968,4 +968,80 @@ describe('ArtEX Backend & Security Verification Suite', () => {
     const dlLockedAfterRefund = await api(`/api/commissions/${commB}/download`, { headers: authHeader(outsiderToken) });
     assert.equal(dlLockedAfterRefund.status, 403);
   });
+
+  it('11. 5-Layer Protection: SHA-256 Digital Certificate, dHash Anti-Plagiarism blocker (409), Anti-AI Cloak flag, and Forensic Buyer Trace', async () => {
+    // Artist uploads a protected artwork with explicit 64-bit dHash & Anti-AI Cloak flag
+    const origHashHex = 'a3f8c2190e4b77d1';
+    const created = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        title: 'Protected Golden Eagle',
+        imageUrl: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=640&q=70',
+        originalImageUrl: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1400&q=95&unique=eagle1',
+        perceptualHash: origHashHex,
+        antiAiCloakApplied: true,
+        price: 15000
+      })
+    });
+    assert.equal(created.status, 201);
+    const artId = created.body.id;
+    const certId = created.body.protection.certificateId;
+    assert.match(certId, /^CERT-ARTEX-\d{4}-[0-9A-F]{8}$/);
+    assert.equal(created.body.protection.perceptualHash, origHashHex);
+    assert.equal(created.body.protection.antiAiCloakApplied, true);
+    assert.equal(created.body.protection.originalSha256.length, 64);
+
+    // Public certificate verification endpoint confirms authenticity
+    const verifyRes = await api(`/api/artworks/verify-certificate/${certId}`);
+    assert.equal(verifyRes.status, 200);
+    assert.equal(verifyRes.body.valid, true);
+    assert.equal(verifyRes.body.certificate.certificateId, certId);
+
+    // Anti-Plagiarism Check A: Screenshot/re-upload by another user with near-identical dHash (2 bits flipped -> 97% match) MUST be blocked (409)
+    const nearDupHash = 'a3f8c2190e4b77d2'; // differs by 2 bits (d1=11010001 vs d2=11010010 -> Hamming distance = 2)
+    const plagBlocked = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({
+        title: 'Stolen Screenshot Reupload',
+        imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=60&stolen=1',
+        perceptualHash: nearDupHash,
+        price: 5000
+      })
+    });
+    assert.equal(plagBlocked.status, 409);
+    assert.equal(plagBlocked.body.plagiarismMatch.matchType, 'perceptual_dhash');
+    assert.ok(plagBlocked.body.plagiarismMatch.similarityPercent >= 90);
+    assert.equal(plagBlocked.body.plagiarismMatch.certificateId, certId);
+
+    // Distinct artwork with completely different dHash succeeds (201)
+    const distinctArt = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({
+        title: 'Totally Original Different Art',
+        imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=60&unique=orig2',
+        perceptualHash: '5c073de6f1b4882e', // inverse bits -> Hamming distance = 64
+        price: 10000
+      })
+    });
+    assert.equal(distinctArt.status, 201);
+
+    // Buying transfers Digital Certificate ownership & download emits unique Forensic Buyer Trace tag
+    const buyRes = await api(`/api/artworks/${artId}/buy`, {
+      method: 'POST',
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(buyRes.status, 200);
+    assert.equal(buyRes.body.certificate.certificateId, certId);
+    assert.equal(buyRes.body.certificate.provenance.length, 2);
+
+    const origRes = await api(`/api/artworks/${artId}/original`, {
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(origRes.status, 200);
+    assert.match(origRes.body.forensicWatermark.traceCode, /^ARTEX-TRACE-[0-9A-F]{12}$/);
+    assert.equal(origRes.body.certificateId, certId);
+  });
 });

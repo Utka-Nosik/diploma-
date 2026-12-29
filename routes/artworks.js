@@ -4,6 +4,14 @@ const store = require('../data/store');
 const { authenticateToken, optionalAuth } = require('../middleware/auth');
 const { getWeb3Config, computePriceEth } = require('../config/web3');
 const { verifyArtworkAuthenticity } = require('../services/aiVerification');
+const {
+  computeImageSha256,
+  normalizePerceptualHash,
+  checkPlagiarismDuplicate,
+  issueAuthorshipCertificate,
+  transferCertificateOwnership,
+  buildForensicBuyerTag
+} = require('../services/artProtection');
 
 function isSafeImageUrl(url) {
   if (typeof url !== 'string' || !url.trim()) return false;
@@ -23,6 +31,29 @@ function canAccessOriginal(art, viewer) {
   return false;
 }
 
+function ensureArtworkProtectionSummary(art) {
+  if (art.protection && art.protection.certificateId) {
+    return art.protection;
+  }
+  // Deterministic virtual certificate for legacy/seeded artworks so every artwork has verifiable provenance
+  const generated = issueAuthorshipCertificate({
+    artworkId: art.id,
+    title: art.title,
+    authorId: art.artistId,
+    authorName: art.artistName,
+    originalImageUrl: art.originalImageUrl || art.imageUrl,
+    antiAiCloakApplied: true
+  });
+  if (art.blockchain && art.blockchain.isSold && art.blockchain.ownerId) {
+    return transferCertificateOwnership(generated, {
+      buyerId: art.blockchain.ownerId,
+      buyerName: art.blockchain.ownerUsername || 'Коллекционер',
+      priceKzt: art.price
+    });
+  }
+  return generated;
+}
+
 function formatArtwork(art, viewer, artistWalletMap = {}) {
   const likedBy = Array.isArray(art.likedBy) ? art.likedBy : [];
   const { likedBy: _hidden, originalImageUrl, ...rest } = art;
@@ -31,6 +62,7 @@ function formatArtwork(art, viewer, artistWalletMap = {}) {
   const priceEth = computePriceEth(rest);
   const explorerTxUrl = bc.txHash ? `${cfg.explorerUrl}/tx/${bc.txHash}` : null;
   const unlocked = canAccessOriginal(art, viewer);
+  const protection = ensureArtworkProtectionSummary(art);
 
   return {
     ...rest,
@@ -38,6 +70,7 @@ function formatArtwork(art, viewer, artistWalletMap = {}) {
     liked: Boolean(viewer && likedBy.includes(viewer.id)),
     hasOriginalUnlocked: unlocked,
     originalImageUrl: unlocked ? (originalImageUrl || rest.imageUrl) : null,
+    protection,
     aiVerification: rest.aiVerification || {
       engine: 'ArtEX AI Guard v1',
       aiAuthenticityScore: 95,
@@ -71,6 +104,35 @@ async function buildArtistWalletMap() {
 }
 
 /**
+ * GET /api/artworks/verify-certificate/:certId
+ * Publicly verifies an ArtEX Digital Authorship Certificate by its ID.
+ */
+router.get('/verify-certificate/:certId', async (req, res, next) => {
+  try {
+    const certId = String(req.params.certId || '').trim();
+    let art = await store.getArtworkByCertificateId(certId);
+    if (!art) {
+      // Fallback check across deterministic legacy certificates
+      const all = await store.getArtworks();
+      art = all.find(a => ensureArtworkProtectionSummary(a).certificateId.toUpperCase() === certId.toUpperCase()) || null;
+    }
+    if (!art) {
+      return res.status(404).json({ valid: false, error: 'Сертификат с таким ID не найден в реестре ArtEX' });
+    }
+    const cert = ensureArtworkProtectionSummary(art);
+    res.json({
+      valid: true,
+      artworkId: art.id,
+      title: art.title,
+      category: art.category,
+      certificate: cert
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/artworks
  */
 router.get('/', optionalAuth, async (req, res, next) => {
@@ -102,9 +164,32 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 });
 
 /**
+ * GET /api/artworks/:id/certificate
+ * Returns the full verifiable Digital Certificate of Authorship & Ownership (SHA-256 + HMAC seal).
+ */
+router.get('/:id/certificate', async (req, res, next) => {
+  try {
+    const artwork = await store.getArtworkById(req.params.id);
+    if (!artwork) {
+      return res.status(404).json({ error: 'Работа не найдена' });
+    }
+    res.json({
+      artworkId: artwork.id,
+      title: artwork.title,
+      category: artwork.category,
+      price: artwork.price,
+      currency: artwork.currency || 'KZT',
+      certificate: ensureArtworkProtectionSummary(artwork)
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/artworks/:id/original
- * Returns the clean unwatermarked original file ONLY to the buyer who owns it,
- * the artist who created it, or an ArtEX moderator.
+ * Unlocks the clean unwatermarked original ONLY for buyer/owner, artist, or moderator.
+ * Issues a unique Forensic Buyer Trace Watermark token to deter leaks.
  */
 router.get('/:id/original', authenticateToken, async (req, res, next) => {
   try {
@@ -117,11 +202,21 @@ router.get('/:id/original', authenticateToken, async (req, res, next) => {
         error: 'Чистый оригинал без водяного знака доступен только после покупки работы.'
       });
     }
+    const cert = ensureArtworkProtectionSummary(artwork);
+    const forensicWatermark = buildForensicBuyerTag({
+      assetId: artwork.id,
+      certificateId: cert.certificateId,
+      buyerId: req.user.id,
+      buyerUsername: req.user.username
+    });
     res.json({
       id: artwork.id,
       title: artwork.title,
       artistName: artwork.artistName,
-      originalImageUrl: artwork.originalImageUrl || artwork.imageUrl
+      originalImageUrl: artwork.originalImageUrl || artwork.imageUrl,
+      certificateId: cert.certificateId,
+      originalSha256: cert.originalSha256,
+      forensicWatermark
     });
   } catch (err) {
     next(err);
@@ -130,8 +225,9 @@ router.get('/:id/original', authenticateToken, async (req, res, next) => {
 
 /**
  * POST /api/artworks
- * Upload new artwork to authenticated user's portfolio.
- * Runs ArtEX AI Guard to block AI-generated images and stores watermarked preview + locked original.
+ * 1) Runs ArtEX AI Guard (blocks AI-generated images with 422)
+ * 2) Runs Anti-Plagiarism SHA-256 + Perceptual dHash duplicate check (blocks stolen/re-uploaded art with 409)
+ * 3) Issues SHA-256 Digital Certificate of Authorship + records Anti-AI Cloak flag
  */
 router.post('/', authenticateToken, async (req, res, next) => {
   try {
@@ -145,6 +241,8 @@ router.post('/', authenticateToken, async (req, res, next) => {
       rawMetadata,
       fileName,
       styleFingerprint,
+      perceptualHash,
+      antiAiCloakApplied,
       price,
       priceEth
     } = req.body || {};
@@ -177,7 +275,7 @@ router.post('/', authenticateToken, async (req, res, next) => {
       customPriceEth = String(Number(parsedEth.toFixed(6)));
     }
 
-    // Run ArtEX AI Guard authenticity scan
+    // 1) Run ArtEX AI Guard authenticity scan
     const aiCheck = await verifyArtworkAuthenticity({
       imageUrl: cleanOriginalUrl,
       rawMetadata,
@@ -195,6 +293,38 @@ router.post('/', authenticateToken, async (req, res, next) => {
       });
     }
 
+    // 2) Run Anti-Plagiarism Duplicate Check (SHA-256 + 64-bit Perceptual dHash)
+    const isRealUpload = cleanOriginalUrl.startsWith('data:image/') || Boolean(perceptualHash);
+    if (isRealUpload) {
+      const existingArtworks = await store.getArtworks();
+      const candidateSha = computeImageSha256(cleanOriginalUrl);
+      const candidatePHash = perceptualHash ? normalizePerceptualHash(perceptualHash, candidateSha) : null;
+
+      // Only compare against artworks that have real recorded protection hashes
+      const protectedExisting = existingArtworks.filter(a => a.protection && (a.protection.originalSha256 || a.protection.perceptualHash));
+      const dup = checkPlagiarismDuplicate({
+        originalSha256: candidateSha,
+        perceptualHash: candidatePHash,
+        existingArtworks: protectedExisting,
+        maxHamming: 8
+      });
+
+      if (dup.isDuplicate) {
+        const orig = dup.matchedArtwork;
+        const certId = orig.protection && orig.protection.certificateId ? orig.protection.certificateId : orig.id;
+        return res.status(409).json({
+          error: `🚫 Обнаружен плагиат / дубликат (${dup.similarityPercent}% совпадения)! Эта работа уже защищена в ArtEX: «${orig.title}» автора @${orig.artistName} (Сертификат ${certId}). Перезалив чужих работ запрещён.`,
+          plagiarismMatch: {
+            similarityPercent: dup.similarityPercent,
+            matchType: dup.matchType,
+            originalArtworkId: orig.id,
+            originalAuthor: orig.artistName,
+            certificateId: certId
+          }
+        });
+      }
+    }
+
     const parsedTags = Array.isArray(tags)
       ? tags.map(t => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 10)
       : (typeof tags === 'string'
@@ -202,6 +332,17 @@ router.post('/', authenticateToken, async (req, res, next) => {
         : []);
 
     const { styleFingerprint: normalizedFp, ...aiReport } = aiCheck;
+
+    // 3) Issue Digital Authorship Certificate (SHA-256 + HMAC-SHA256 seal)
+    const certificate = issueAuthorshipCertificate({
+      artworkId: cleanTitle,
+      title: cleanTitle,
+      authorId: req.user.id,
+      authorName: req.user.username,
+      originalImageUrl: cleanOriginalUrl,
+      perceptualHash,
+      antiAiCloakApplied: Boolean(antiAiCloakApplied)
+    });
 
     const newArtwork = await store.createArtwork({
       artistId: req.user.id,
@@ -214,6 +355,7 @@ router.post('/', authenticateToken, async (req, res, next) => {
       originalImageUrl: cleanOriginalUrl,
       styleFingerprint: normalizedFp,
       aiVerification: aiReport,
+      protection: certificate,
       price: Math.round(numericPrice),
       currency: 'KZT',
       blockchain: {
@@ -256,8 +398,7 @@ router.delete('/:id', authenticateToken, async (req, res, next) => {
 
 /**
  * POST /api/artworks/:id/buy
- * Instant 1-click artwork purchase using built-in ArtEX KZT balance.
- * Unlocks clean original for the buyer and pays 95% to artist.
+ * Instant 1-click KZT purchase: unlocks clean original + transfers Digital Authorship Certificate to buyer!
  */
 router.post('/:id/buy', authenticateToken, async (req, res, next) => {
   try {
@@ -299,15 +440,23 @@ router.post('/:id/buy', authenticateToken, async (req, res, next) => {
       purchasedAt: new Date().toISOString()
     };
 
-    const updatedArtwork = await store.recordArtworkPurchase(artwork.id, record);
+    const existingCert = ensureArtworkProtectionSummary(artwork);
+    const updatedCert = transferCertificateOwnership(existingCert, {
+      buyerId: req.user.id,
+      buyerName: req.user.username,
+      priceKzt
+    });
+
+    const updatedArtwork = await store.recordArtworkPurchase(artwork.id, record, updatedCert);
     const artist = await store.getUserById(artwork.artistId);
     const walletMap = artist && artist.walletAddress ? { [artist.id]: artist.walletAddress } : {};
 
     res.json({
-      message: `Покупка оформлена! Чистый оригинал «${artwork.title}» разблокирован в вашем профиле.`,
+      message: `Покупка оформлена! Чистый оригинал и цифровой сертификат ${updatedCert.certificateId} переданы вам.`,
       paidKzt: priceKzt,
       artistPayoutKzt: artistPayout,
       buyerBalanceKzt: buyerUpdate.balanceKzt,
+      certificate: updatedCert,
       artwork: formatArtwork(updatedArtwork, req.user, walletMap)
     });
   } catch (err) {

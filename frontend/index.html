@@ -244,6 +244,9 @@
         <p>Все работы защищены водяными знаками и блокировкой копирования — чистый оригинал открывается только после оплаты. ИИ-проверка блокирует нейросетевой спам и защищает художников при заказах.</p>
       </div>
       <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+        <button type="button" class="btn btn-secondary" onclick="openVerifyCertModal()">
+          📜 Проверить сертификат
+        </button>
         <button id="btn-open-upload" class="btn btn-secondary" style="display: none;" onclick="openUploadModal()">
           + Опубликовать работу
         </button>
@@ -277,7 +280,7 @@
     <div class="modal-box">
       <h3 style="margin-bottom: 10px;">Опубликовать работу в галерее</h3>
       <div class="guard-note">
-        <strong>🔒 Автозащита и 🤖 Анти-ИИ проверка:</strong> при загрузке ArtEX автоматически накладывает защитный водяной знак на публичное превью, сохраняет чистый оригинал в закрытом хранилище и проверяет, что работа не создана нейросетью.
+        <strong>🔒 5 уровней защиты ArtEX:</strong> водяной знак с именем зрителя, закрытый оригинал, <strong>SHA-256 сертификат авторства</strong>, <strong>Анти-плагиат (dHash)</strong> и <strong>Anti-AI Cloak</strong> против обучения нейросетей.
       </div>
       <form id="upload-form">
         <div class="form-group">
@@ -297,6 +300,12 @@
           <input type="file" id="art-file-input" accept="image/*">
           <img id="art-upload-preview" class="upload-preview" alt="Защищённое превью">
           <div id="art-upload-hint" style="font-size:0.78rem;color:#115e59;margin-top:4px;display:none;"></div>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
+            <input type="checkbox" id="art-cloak-toggle" checked style="width:auto;">
+            <span>🛡️ Наложить Anti-AI Cloak (защитный шум от парсинга ИИ на превью)</span>
+          </label>
         </div>
         <div class="form-group">
           <label for="art-image-input">Или вставьте ссылку на картинку (URL)</label>
@@ -320,6 +329,25 @@
           <button type="submit" class="btn" id="upload-submit">Проверить ИИ и опубликовать</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Verify Digital Certificate by ID -->
+  <div class="modal-overlay" id="modal-verify-cert" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 8px;">📜 Проверка цифрового сертификата ArtEX</h3>
+      <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 12px;">
+        Введите ID сертификата (например, <code>CERT-ARTEX-2026-...</code>), чтобы проверить настоящего автора, текущего владельца и SHA-256 хеш оригинала.
+      </p>
+      <div class="form-group">
+        <label for="verify-cert-input">ID сертификата</label>
+        <input type="text" id="verify-cert-input" placeholder="CERT-ARTEX-2026-...">
+      </div>
+      <div id="verify-cert-result" style="font-size: 0.85rem; margin-bottom: 12px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-verify-cert').style.display='none'">Закрыть</button>
+        <button type="button" class="btn" onclick="runVerifyCertificate()">Проверить</button>
+      </div>
     </div>
   </div>
 
@@ -412,7 +440,10 @@
               </div>
               <div class="art-artist-row">
                 <a href="/pages/profile.html?id=${encodeURIComponent(art.artistId)}" class="art-artist">@${esc(art.artistName)}</a>
-                <span class="ai-verified-pill" title="Проверено ArtEX AI Guard">🤖✓ Не ИИ (${aiScore}%)</span>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                  <span class="ai-verified-pill" title="Проверено ArtEX AI Guard">🤖✓ Не ИИ (${aiScore}%)</span>
+                  ${art.protection && art.protection.antiAiCloakApplied ? `<span class="ai-verified-pill" style="background:#f0fdfa;border-color:#99f6e4;color:#115e59;" title="Защитный шум от обучения нейросетей">🛡️ Cloak</span>` : ''}
+                </div>
               </div>
               <p class="art-desc">${esc(art.description || 'Оригинальная работа художника.')}</p>
               <div class="art-tags">
@@ -425,6 +456,7 @@
                   <button class="like-btn ${art.liked ? 'liked' : ''}" onclick="likeArt('${esc(art.id)}', this)">
                     ${art.liked ? '❤️' : '🤍'} <span>${art.likesCount || 0}</span>
                   </button>
+                  <button type="button" class="btn btn-secondary btn-sm" title="Цифровой паспорт авторства SHA-256" onclick="openArtworkCert('${esc(art.id)}')">📜</button>
                   ${!isSold && !isOwnerArtist ? `<button class="btn btn-sm" onclick="openBuyModal('${esc(art.id)}')">Купить</button>` : ''}
                   ${!isOwnerArtist ? `<a href="/pages/chats.html?artistId=${encodeURIComponent(art.artistId)}&price=${encodeURIComponent(art.price || 35000)}" class="btn btn-secondary btn-sm">Заказать</a>` : ''}
                 </div>
@@ -435,11 +467,47 @@
       }).join('');
     }
 
+    async function openArtworkCert(artId) {
+      try {
+        const res = await ArtEX_API.artworks.getCertificate(artId);
+        ArtEX_Auth.openCertificateModal(res.title, res.certificate);
+      } catch (err) {
+        ArtEX_Auth.toast(err.message || 'Не удалось загрузить сертификат', 'error');
+      }
+    }
+
+    function openVerifyCertModal() {
+      document.getElementById('verify-cert-input').value = '';
+      document.getElementById('verify-cert-result').innerHTML = '';
+      document.getElementById('modal-verify-cert').style.display = 'flex';
+    }
+
+    async function runVerifyCertificate() {
+      const certId = document.getElementById('verify-cert-input').value.trim();
+      const box = document.getElementById('verify-cert-result');
+      if (!certId) {
+        box.innerHTML = `<span style="color:var(--danger);">Введите ID сертификата</span>`;
+        return;
+      }
+      box.innerHTML = 'Проверяем в реестре ArtEX...';
+      try {
+        const res = await ArtEX_API.artworks.verifyCertificate(certId);
+        document.getElementById('modal-verify-cert').style.display = 'none';
+        ArtEX_Auth.openCertificateModal(res.title, res.certificate);
+      } catch (err) {
+        box.innerHTML = `<div style="color:var(--danger);padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">❌ ${esc(err.message || 'Сертификат не найден')}</div>`;
+      }
+    }
+
     async function downloadOwnedArt(artId) {
       try {
         const res = await ArtEX_API.artworks.getOriginal(artId);
-        ArtEX_Auth.downloadImage(res.originalImageUrl, `${(res.title || 'artwork').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.jpg`);
-        ArtEX_Auth.toast('Чистый оригинал без водяного знака открыт!', 'success');
+        await ArtEX_Auth.downloadImage(
+          res.originalImageUrl,
+          `${(res.title || 'artwork').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.png`,
+          res.forensicWatermark
+        );
+        ArtEX_Auth.toast(`Оригинал скачан! Вшита невидимая метка владельца (${res.forensicWatermark ? res.forensicWatermark.traceCode : 'OK'}).`, 'success');
       } catch (err) {
         ArtEX_Auth.toast(err.message || 'Не удалось скачать оригинал', 'error');
       }
@@ -615,12 +683,13 @@
         return;
       }
       try {
+        const useCloak = document.getElementById('art-cloak-toggle').checked;
         hint.style.display = 'block';
-        hint.textContent = 'Накладываем защитный водяной знак и извлекаем слепок стиля...';
-        preparedUpload = await ArtEX_Auth.prepareProtectedImage(file, (activeUser && activeUser.username) || 'Artist');
+        hint.textContent = 'Накладываем водяной знак, Anti-AI Cloak и вычисляем dHash отпечаток...';
+        preparedUpload = await ArtEX_Auth.prepareProtectedImage(file, (activeUser && activeUser.username) || 'Artist', { applyAntiAiCloak: useCloak });
         preview.src = preparedUpload.previewImageUrl;
         preview.style.display = 'block';
-        hint.textContent = '🔒 Водяной знак наложен на публичное превью. Чистый оригинал будет скрыт до покупки.';
+        hint.textContent = `🔒 Защита готова! dHash: ${preparedUpload.perceptualHash}${preparedUpload.antiAiCloakApplied ? ' • 🛡️ Anti-AI Cloak активен' : ''}.`;
       } catch (err) {
         preparedUpload = null;
         preview.style.display = 'none';
@@ -653,6 +722,8 @@
           rawMetadata: preparedUpload ? preparedUpload.rawMetadata : '',
           fileName: preparedUpload ? preparedUpload.fileName : '',
           styleFingerprint: preparedUpload ? preparedUpload.styleFingerprint : null,
+          perceptualHash: preparedUpload ? preparedUpload.perceptualHash : null,
+          antiAiCloakApplied: preparedUpload ? preparedUpload.antiAiCloakApplied : false,
           price: Number(document.getElementById('art-price-input').value),
           tags: document.getElementById('art-tags-input').value,
           description: document.getElementById('art-desc-input').value.trim()

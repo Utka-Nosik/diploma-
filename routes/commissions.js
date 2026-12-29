@@ -3,6 +3,11 @@ const router = express.Router();
 const store = require('../data/store');
 const { authenticateToken } = require('../middleware/auth');
 const { verifyCommissionDelivery } = require('../services/aiVerification');
+const {
+  issueAuthorshipCertificate,
+  transferCertificateOwnership,
+  buildForensicBuyerTag
+} = require('../services/artProtection');
 
 const ALLOWED_STATUSES = [
   'requested',
@@ -171,10 +176,19 @@ router.get('/:id/download', authenticateToken, async (req, res, next) => {
         error: 'Чистый оригинал без водяного знака откроется сразу после одобрения работы и выплаты художнику.'
       });
     }
+    const cert = commission.delivery.protection || null;
+    const forensicWatermark = buildForensicBuyerTag({
+      assetId: commission.id,
+      certificateId: cert && cert.certificateId,
+      buyerId: req.user.id,
+      buyerUsername: req.user.username
+    });
     res.json({
       commissionId: commission.id,
       title: commission.title,
-      originalUrl: commission.delivery.originalUrl || commission.delivery.previewUrl
+      originalUrl: commission.delivery.originalUrl || commission.delivery.previewUrl,
+      certificate: cert,
+      forensicWatermark
     });
   } catch (err) {
     next(err);
@@ -294,6 +308,18 @@ router.patch('/:id/status', authenticateToken, async (req, res, next) => {
       note: typeof note === 'string' && note.trim() ? note.trim().slice(0, 300) : undefined
     });
 
+    // Transfer delivery Digital Authorship Certificate to the client upon completion
+    if (status === 'completed' && updated && updated.delivery && updated.delivery.protection) {
+      const transferredCert = transferCertificateOwnership(updated.delivery.protection, {
+        buyerId: updated.clientId,
+        buyerName: updated.clientName,
+        priceKzt: updated.price,
+        reason: `Заказ «${updated.title}» принят клиентом @${updated.clientName}. Права на оригинал переданы.`
+      });
+      await store.updateCommissionDeliveryProtection(updated.id, transferredCert);
+      updated.delivery.protection = transferredCert;
+    }
+
     const chat = await store.ensureCommissionChat(updated);
     if (STATUS_LABELS[status]) {
       const actorNote = typeof note === 'string' && note.trim() ? ` (${note.trim().slice(0, 200)})` : '';
@@ -326,7 +352,9 @@ router.post('/:id/deliver', authenticateToken, async (req, res, next) => {
       comment,
       rawMetadata,
       fileName,
-      styleFingerprint
+      styleFingerprint,
+      perceptualHash,
+      antiAiCloakApplied
     } = req.body || {};
 
     if (!isSafeUrl(previewUrl)) {
@@ -367,11 +395,22 @@ router.post('/:id/deliver', authenticateToken, async (req, res, next) => {
     const { styleFingerprint: _fp, ...aiReport } = aiCheck;
     const cleanComment = typeof comment === 'string' ? comment.trim().slice(0, 1000) : '';
 
+    const deliveryCert = issueAuthorshipCertificate({
+      artworkId: commission.id,
+      title: commission.title,
+      authorId: commission.artistId,
+      authorName: commission.artistName,
+      originalImageUrl: cleanOriginalUrl,
+      perceptualHash,
+      antiAiCloakApplied: Boolean(antiAiCloakApplied)
+    });
+
     const updated = await store.submitDelivery(commission.id, {
       previewUrl: previewUrl.trim(),
       originalUrl: cleanOriginalUrl,
       comment: cleanComment,
-      aiVerification: aiReport
+      aiVerification: aiReport,
+      protection: deliveryCert
     });
 
     const chat = await store.ensureCommissionChat(updated);
@@ -538,6 +577,17 @@ router.post('/:id/appeal/resolve', authenticateToken, async (req, res, next) => 
       resolvedBy: req.user.username,
       resolutionNote: cleanNote
     });
+
+    if (decision === 'favor_artist' && updated && updated.delivery && updated.delivery.protection) {
+      const transferredCert = transferCertificateOwnership(updated.delivery.protection, {
+        buyerId: updated.clientId,
+        buyerName: updated.clientName,
+        priceKzt: updated.price,
+        reason: `Заказ «${updated.title}» завершён по вердикту арбитража ArtEX. Права на оригинал переданы @${updated.clientName}.`
+      });
+      await store.updateCommissionDeliveryProtection(updated.id, transferredCert);
+      updated.delivery.protection = transferredCert;
+    }
 
     const chat = await store.ensureCommissionChat(updated);
     const verdictMsg = decision === 'favor_artist'

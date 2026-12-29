@@ -613,11 +613,26 @@ class Store {
     ) || null;
   }
 
-  async recordArtworkPurchase(id, blockchainRecord) {
+  async getArtworkByCertificateId(certId) {
+    if (!certId) return null;
+    const normalized = String(certId).trim().toUpperCase();
     if (isDbConnected()) {
+      return await Artwork.findOne({
+        'protection.certificateId': { $regex: new RegExp(`^${escapeRegex(normalized)}$`, 'i') }
+      }).select('-_id -__v').lean();
+    }
+    return this.data.artworks.find(a =>
+      a.protection && a.protection.certificateId && a.protection.certificateId.toUpperCase() === normalized
+    ) || null;
+  }
+
+  async recordArtworkPurchase(id, blockchainRecord, protectionRecord = null) {
+    if (isDbConnected()) {
+      const updateSet = { blockchain: blockchainRecord };
+      if (protectionRecord) updateSet.protection = protectionRecord;
       return await Artwork.findOneAndUpdate(
         { id },
-        { $set: { blockchain: blockchainRecord } },
+        { $set: updateSet },
         { new: true }
       ).select('-_id -__v').lean();
     }
@@ -625,8 +640,27 @@ class Store {
     const art = this.data.artworks.find(a => a.id === id);
     if (!art) return null;
     art.blockchain = { ...(art.blockchain || {}), ...blockchainRecord };
+    if (protectionRecord) {
+      art.protection = { ...(art.protection || {}), ...protectionRecord };
+    }
     this._saveLocal();
     return art;
+  }
+
+  async updateCommissionDeliveryProtection(id, protectionRecord) {
+    if (!protectionRecord) return null;
+    if (isDbConnected()) {
+      return await Commission.findOneAndUpdate(
+        { id },
+        { $set: { 'delivery.protection': protectionRecord } },
+        { new: true }
+      ).select('-_id -__v').lean();
+    }
+    const comm = this.data.commissions.find(c => c.id === id);
+    if (!comm || !comm.delivery) return null;
+    comm.delivery.protection = { ...(comm.delivery.protection || {}), ...protectionRecord };
+    this._saveLocal();
+    return comm;
   }
 
   async createArtwork(artworkData) {
