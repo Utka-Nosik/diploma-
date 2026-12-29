@@ -473,8 +473,11 @@
         return `
         <div class="card">
           ${canDownload
-            ? `<img src="${esc(displayImg)}" alt="${esc(art.title)}" style="width: 100%; height: 220px; object-fit: cover;">`
-            : ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 220)}
+            ? `<div style="position:relative;width:100%;height:280px;background:#eef3f5;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;" onclick="window.open('${esc(displayImg)}','_blank','noopener,noreferrer')">
+                 <div style="position:absolute;inset:-16px;background:url('${esc(displayImg).replace(/'/g, '%27')}') center/cover no-repeat;filter:blur(18px);opacity:0.28;transform:scale(1.08);"></div>
+                 <img src="${esc(displayImg)}" alt="${esc(art.title)}" style="position:relative;z-index:1;width:100%;height:100%;object-fit:contain;">
+               </div>`
+            : ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 280)}
           <div style="padding: 16px;">
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
             <span class="badge badge-completed" style="margin-bottom: 8px;">${canDownload ? '🔓 Оригинал без водяного знака' : '✓ В коллекции'}</span>
@@ -546,7 +549,7 @@
         const isSold = Boolean(bc.isSold);
         return `
         <div class="card">
-          ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 220)}
+          ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 280)}
           <div style="padding: 16px;">
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">

@@ -148,10 +148,31 @@ const Auth = {
         overflow: hidden;
         user-select: none;
         -webkit-user-select: none;
-        background: #e2e8f0;
+        background: #eef3f5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .protected-art-bg {
+        position: absolute;
+        inset: -16px;
+        background-position: center;
+        background-size: cover;
+        filter: blur(18px) saturate(1.1);
+        opacity: 0.28;
+        transform: scale(1.08);
+        pointer-events: none;
+        z-index: 0;
       }
       .protected-art-wrap img {
+        position: relative;
+        z-index: 1;
         display: block;
+        max-width: 100%;
+        max-height: 100%;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
         pointer-events: none;
         -webkit-user-drag: none;
         user-select: none;
@@ -236,7 +257,7 @@ const Auth = {
    * artwork stays crisp and clearly visible while keeping anti-copy shield,
    * delicate watermark, and subtle viewer corner trace.
    */
-  renderProtectedArt(imageUrl, artistName, title, heightPx = 220, clickHandlerAttr = '') {
+  renderProtectedArt(imageUrl, artistName, title, heightPx = 270, clickHandlerAttr = '') {
     const viewer = this.getCurrentUser();
     const cornerText = viewer && viewer.username
       ? `ArtEX · @${this.escapeHtml(viewer.username)}`
@@ -244,9 +265,17 @@ const Auth = {
     const label = `ArtEX · @${this.escapeHtml(artistName || 'artist')}`;
     const tiles = Array.from({ length: 4 }, () => `<span>${label}</span>`).join('');
     const cursorStyle = clickHandlerAttr ? 'cursor:zoom-in;' : '';
+    const safeUrl = this.escapeHtml(imageUrl);
+    const sizeStyle = heightPx === 'auto'
+      ? 'width:100%;max-height:72vh;min-height:220px;'
+      : `width:100%;height:${heightPx}px;`;
+    const imgStyle = heightPx === 'auto'
+      ? 'width:100%;height:auto;max-height:72vh;object-fit:contain;'
+      : 'width:100%;height:100%;object-fit:contain;';
     return `
-      <div class="protected-art-wrap" style="width:100%;height:${heightPx}px;${cursorStyle}" oncontextmenu="return false;" ${clickHandlerAttr}>
-        <img src="${this.escapeHtml(imageUrl)}" alt="${this.escapeHtml(title || 'Artwork')}" draggable="false" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
+      <div class="protected-art-wrap" style="${sizeStyle}${cursorStyle}" oncontextmenu="return false;" ${clickHandlerAttr}>
+        <div class="protected-art-bg" style="background-image:url('${safeUrl.replace(/'/g, '%27')}');" aria-hidden="true"></div>
+        <img src="${safeUrl}" alt="${this.escapeHtml(title || 'Artwork')}" draggable="false" style="${imgStyle}" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
         <div class="protected-art-wm" aria-hidden="true">${tiles}</div>
         <div class="protected-art-shield" aria-hidden="true"></div>
         <span class="protected-art-corner">${cornerText}</span>

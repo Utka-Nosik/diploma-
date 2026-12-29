@@ -458,7 +458,7 @@
 
         return `
           <div class="card">
-            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 220, `onclick="openArtLightbox('${esc(art.id)}')"`)}
+            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 280, `onclick="openArtLightbox('${esc(art.id)}')"`)}
             <div class="art-card-body">
               <div class="art-header">
                 <span class="art-title">${esc(art.title)}</span>
@@ -545,7 +545,7 @@
 
       document.getElementById('lb-title').textContent = art.title;
       document.getElementById('lb-meta').textContent = `Автор: @${art.artistName} · ${art.category} · ${Number(art.price || 0).toLocaleString()} ₸`;
-      document.getElementById('lb-image-wrap').innerHTML = ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 380);
+      document.getElementById('lb-image-wrap').innerHTML = ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 'auto');
       document.getElementById('lb-desc').textContent = art.description || '';
       document.getElementById('lb-actions').innerHTML = `
         <button type="button" class="btn btn-secondary btn-sm" onclick="openArtworkCert('${esc(art.id)}')">📜 Паспорт авторства</button>
