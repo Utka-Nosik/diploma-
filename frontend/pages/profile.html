@@ -216,6 +216,7 @@
         <div class="profile-avatar-row">
           <img id="p-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80" alt="Avatar" class="profile-large-avatar">
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="btn-topup" class="btn btn-secondary" style="display: none;" onclick="topupTestBalance()">💳 +100 000 ₸ (тест)</button>
             <button id="btn-wallet-action" class="btn btn-secondary" style="display: none;" onclick="toggleWalletLink()">🦊 Привязать MetaMask</button>
             <button id="btn-edit-profile" class="btn btn-secondary" style="display: none;" onclick="openEditModal()">✏️ Редактировать профиль</button>
             <a id="btn-commission" href="/pages/chats.html" class="btn">🛡️ Заказать через Escrow</a>
@@ -232,6 +233,7 @@
           <span id="p-location">📍 Казахстан</span>
           <span id="p-joined">📅 На платформе с 2026</span>
           <span id="p-email" style="display: none;">✉️ ...</span>
+          <span id="p-balance" style="display: none; font-weight: 700; color: var(--primary);">💳 ...</span>
           <span id="p-wallet" style="display: none;">🦊 ...</span>
         </div>
 
@@ -261,6 +263,7 @@
     <!-- Profile Tabs -->
     <div class="profile-tabs">
       <button class="tab-btn active" onclick="switchTab('portfolio', this)">🖼️ Портфолио автора</button>
+      <button class="tab-btn" onclick="switchTab('owned', this)">🛍️ Купленные работы</button>
       <button class="tab-btn" onclick="switchTab('pricing', this)">💰 Прайс-лист на заказы</button>
       <button class="tab-btn" onclick="switchTab('escrow', this)">🛡️ Защита сделки ArtEX</button>
     </div>
@@ -271,6 +274,9 @@
         Загрузка работ автора...
       </div>
     </div>
+
+    <!-- Tab 1b: Owned Artworks -->
+    <div id="tab-owned" class="cards-grid" style="display: none;"></div>
 
     <!-- Tab 2: Pricing Tiers -->
     <div id="tab-pricing" class="pricing-grid" style="display: none;">
@@ -314,6 +320,10 @@
     <div class="modal-box">
       <h3 style="margin-bottom: 14px;">Редактировать профиль</h3>
       <form id="edit-profile-form">
+        <div class="form-group">
+          <label for="edit-avatar-file">Сменить аватар (файл с устройства)</label>
+          <input type="file" id="edit-avatar-file" accept="image/*">
+        </div>
         <div class="form-group">
           <label for="edit-location">Город / локация</label>
           <input type="text" id="edit-location" maxlength="120">
@@ -396,6 +406,17 @@
           emailEl.style.display = 'none';
         }
 
+        const balEl = document.getElementById('p-balance');
+        const topupBtn = document.getElementById('btn-topup');
+        if (isSelf && typeof user.balanceKzt === 'number') {
+          balEl.style.display = 'inline';
+          balEl.innerText = `💳 Баланс: ${user.balanceKzt.toLocaleString()} ₸`;
+          topupBtn.style.display = 'inline-flex';
+        } else {
+          balEl.style.display = 'none';
+          topupBtn.style.display = 'none';
+        }
+
         const walletEl = document.getElementById('p-wallet');
         if (user.walletAddress) {
           walletEl.style.display = 'inline';
@@ -456,9 +477,54 @@
         document.getElementById('tier-full-link').href = `/pages/chats.html?artistId=${encodeURIComponent(user.id)}&price=${fullPrice}&tier=${encodeURIComponent('Полная иллюстрация')}`;
 
         renderPortfolio(user.artworks || [], isOwner);
+        renderOwnedArtworks(user.ownedArtworks || []);
       } catch (err) {
         document.getElementById('p-username').innerText = 'Профиль не найден';
         document.getElementById('p-bio').innerText = err.message || 'Ошибка загрузки профиля';
+      }
+    }
+
+    function renderOwnedArtworks(artworks) {
+      const container = document.getElementById('tab-owned');
+      if (artworks.length === 0) {
+        container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">Купленных работ пока нет. Вы можете купить любую картинку в галерее.</div>`;
+        return;
+      }
+      container.innerHTML = artworks.map(art => {
+        const bc = art.blockchain || {};
+        return `
+        <div class="card">
+          <img src="${esc(art.imageUrl)}" alt="${esc(art.title)}" style="width: 100%; height: 220px; object-fit: cover;">
+          <div style="padding: 16px;">
+            <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
+            <span class="badge badge-completed" style="margin-bottom: 8px;">✓ В коллекции</span>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px;">Автор: @${esc(art.artistName)}</p>
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px;">
+              <strong>${Number(art.price || 0).toLocaleString()} ₸</strong>
+              ${bc.txHash
+                ? `<a href="https://sepolia.etherscan.io/tx/${encodeURIComponent(bc.txHash)}" target="_blank" rel="noopener noreferrer" style="font-size:0.82rem;color:var(--primary);text-decoration:none;font-weight:600;">Etherscan ↗</a>`
+                : `<span style="font-size:0.8rem;color:var(--text-muted);">Оплачено с баланса</span>`}
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function topupTestBalance() {
+      const btn = document.getElementById('btn-topup');
+      btn.disabled = true;
+      try {
+        const res = await ArtEX_API.users.topup(100000);
+        if (res.user) {
+          ArtEX_Auth.setCurrentUser(res.user);
+          ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
+        }
+        ArtEX_Auth.toast(res.message, 'success');
+        await loadProfile(viewedProfile.id);
+      } catch (err) {
+        ArtEX_Auth.toast(err.message || 'Ошибка пополнения', 'error');
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -508,7 +574,7 @@
         }
         await loadProfile(viewedProfile.id);
       } catch (err) {
-        alert(err.message || 'Ошибка операции с MetaMask');
+        ArtEX_Auth.toast(err.message || 'Ошибка операции с MetaMask', 'error');
       } finally {
         btn.disabled = false;
       }
@@ -518,14 +584,30 @@
       if (!confirm('Удалить эту работу из портфолио?')) return;
       try {
         await ArtEX_API.artworks.remove(artId);
+        ArtEX_Auth.toast('Работа удалена из портфолио', 'info');
         await loadProfile(viewedProfile.id);
       } catch (err) {
-        alert('Ошибка удаления: ' + err.message);
+        ArtEX_Auth.toast('Ошибка удаления: ' + err.message, 'error');
       }
     }
 
+    let pendingAvatarDataUrl = '';
+    document.getElementById('edit-avatar-file').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) { pendingAvatarDataUrl = ''; return; }
+      try {
+        pendingAvatarDataUrl = await ArtEX_Auth.compressImageFile(file, 512, 0.84);
+        ArtEX_Auth.toast('Аватар выбран, нажмите «Сохранить»', 'info');
+      } catch (err) {
+        pendingAvatarDataUrl = '';
+        document.getElementById('edit-error').textContent = err.message;
+      }
+    });
+
     function openEditModal() {
       if (!viewedProfile) return;
+      pendingAvatarDataUrl = '';
+      document.getElementById('edit-avatar-file').value = '';
       document.getElementById('edit-error').textContent = '';
       document.getElementById('edit-location').value = viewedProfile.location || '';
       document.getElementById('edit-bio').value = viewedProfile.bio || '';
@@ -557,6 +639,9 @@
           location: document.getElementById('edit-location').value.trim(),
           bio: document.getElementById('edit-bio').value.trim()
         };
+        if (pendingAvatarDataUrl) {
+          payload.avatar = pendingAvatarDataUrl;
+        }
         if (viewedProfile.role === 'artist') {
           payload.commissionStatus = document.getElementById('edit-status').value;
           payload.pricing = {
@@ -568,8 +653,10 @@
         const updated = await ArtEX_API.users.update(viewedProfile.id, payload);
         if (activeUser && activeUser.id === updated.id) {
           ArtEX_Auth.setCurrentUser(updated);
+          ArtEX_Auth.syncNavUser(document.getElementById('nav-user'));
         }
         closeEditModal();
+        ArtEX_Auth.toast('Профиль обновлён!', 'success');
         await loadProfile(viewedProfile.id);
       } catch (err) {
         errEl.textContent = err.message || 'Ошибка сохранения профиля';
@@ -583,6 +670,7 @@
       btn.classList.add('active');
 
       document.getElementById('tab-portfolio').style.display = tabName === 'portfolio' ? 'grid' : 'none';
+      document.getElementById('tab-owned').style.display = tabName === 'owned' ? 'grid' : 'none';
       document.getElementById('tab-pricing').style.display = tabName === 'pricing' ? 'grid' : 'none';
       document.getElementById('tab-escrow').style.display = tabName === 'escrow' ? 'block' : 'none';
     }

@@ -11,6 +11,7 @@ const UserSchema = new mongoose.Schema({
   location: { type: String, default: 'Kazakhstan' },
   commissionStatus: { type: String, enum: ['open', 'closed', 'busy', null], default: 'open' },
   walletAddress: { type: String, default: null },
+  balanceKzt: { type: Number, default: 200000 },
   joined: { type: String },
   stats: {
     completedCommissions: { type: Number, default: 0 },

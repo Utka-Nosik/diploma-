@@ -663,4 +663,66 @@ describe('ArtEX Backend & Security Verification Suite', () => {
       }
     }
   });
+
+  it('8. Zero-friction UX: Data-URL image uploads, 1-click KZT balance purchase, test top-up, and tester feedback API', async () => {
+    // 1x1 PNG data URL upload from device
+    const tinyPngDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    const uploadRes = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        title: 'Device Upload Illustration',
+        imageUrl: tinyPngDataUrl,
+        price: 50000
+      })
+    });
+    assert.equal(uploadRes.status, 201);
+    const uploadedArtId = uploadRes.body.id;
+
+    // Top-up test balance (+100,000 KZT)
+    const topupRes = await api('/api/users/me/topup', {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({ amount: 100000 })
+    });
+    assert.equal(topupRes.status, 200);
+    assert.equal(topupRes.body.balanceKzt, 300000);
+
+    // 1-click KZT balance purchase (no MetaMask needed)
+    const buyRes = await api(`/api/artworks/${uploadedArtId}/buy`, {
+      method: 'POST',
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(buyRes.status, 200);
+    assert.equal(buyRes.body.buyerBalanceKzt, 250000);
+    assert.equal(buyRes.body.artistPayoutKzt, 47500);
+    assert.equal(buyRes.body.artwork.blockchain.isSold, true);
+    assert.equal(buyRes.body.artwork.blockchain.paymentMethod, 'balance_kzt');
+
+    // Buying same artwork twice fails (409)
+    const buyAgain = await api(`/api/artworks/${uploadedArtId}/buy`, {
+      method: 'POST',
+      headers: authHeader(clientToken)
+    });
+    assert.equal(buyAgain.status, 409);
+
+    // Owned artwork appears on buyer profile
+    const buyerProfile = await api(`/api/users/${buyRes.body.artwork.blockchain.ownerId}`, {
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(buyerProfile.status, 200);
+    assert.ok(buyerProfile.body.ownedArtworks.some(a => a.id === uploadedArtId));
+
+    // Tester feedback endpoint saves & lists usability reports
+    const fbPost = await api('/api/feedback', {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({ category: 'ux', page: '/index.html', message: 'Покупка в 1 клик работает удобно!' })
+    });
+    assert.equal(fbPost.status, 201);
+
+    const fbList = await api('/api/feedback');
+    assert.equal(fbList.status, 200);
+    assert.ok(fbList.body.some(f => f.id === fbPost.body.feedback.id));
+  });
 });

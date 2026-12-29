@@ -16,6 +16,7 @@ const ArtworkSchema = new mongoose.Schema({
   blockchain: {
     priceEth: { type: String, default: null },
     isSold: { type: Boolean, default: false },
+    paymentMethod: { type: String, default: null },
     ownerId: { type: String, default: null },
     ownerUsername: { type: String, default: null },
     ownerWallet: { type: String, default: null },

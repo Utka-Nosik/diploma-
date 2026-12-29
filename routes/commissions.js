@@ -79,7 +79,11 @@ function getAllowedNextStatuses(commission, user) {
 function isSafeUrl(url) {
   if (typeof url !== 'string' || !url.trim()) return false;
   const trimmed = url.trim();
-  return /^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith('/assets/');
+  if (/^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith('/assets/')) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) && trimmed.length <= 3_500_000) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -221,6 +225,22 @@ router.patch('/:id/status', authenticateToken, async (req, res, next) => {
       return res.status(403).json({
         error: `Недостаточно прав: переход «${commission.status} → ${status}» доступен только для роли: ${requiredRoles.join(', ')}`
       });
+    }
+
+    const prevStatus = commission.status;
+    // Sync built-in KZT balance on escrow hold, release, or refund
+    if (status === 'payment_held' && prevStatus !== 'payment_held') {
+      const holdRes = await store.adjustUserBalance(commission.clientId, -commission.price);
+      if (holdRes && holdRes.insufficient) {
+        return res.status(400).json({
+          error: `Недостаточно средств на балансе (${holdRes.balanceKzt.toLocaleString()} ₸ из ${commission.price.toLocaleString()} ₸). Пополните тестовый баланс в профиле.`
+        });
+      }
+    } else if (status === 'completed' && prevStatus !== 'completed') {
+      const payout = Math.round(commission.price * 0.95);
+      await store.adjustUserBalance(commission.artistId, payout);
+    } else if (status === 'cancelled' && ['payment_held', 'in_progress', 'delivered', 'disputed'].includes(prevStatus)) {
+      await store.adjustUserBalance(commission.clientId, commission.price);
     }
 
     const updated = await store.updateCommissionStatus(commission.id, status, {
