@@ -72,10 +72,26 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
     const ownedArtworks = await store.getOwnedArtworks(user.id);
     const commissions = await store.getCommissions({ userId: user.id });
 
+    const sanitizeArt = (art) => {
+      const unlocked = Boolean(
+        req.user && (
+          req.user.role === 'moderator' ||
+          req.user.id === art.artistId ||
+          (art.blockchain && art.blockchain.isSold && art.blockchain.ownerId === req.user.id)
+        )
+      );
+      const { likedBy: _l, originalImageUrl, ...rest } = art;
+      return {
+        ...rest,
+        hasOriginalUnlocked: unlocked,
+        originalImageUrl: unlocked ? (originalImageUrl || rest.imageUrl) : null
+      };
+    };
+
     res.json({
       ...redactUserForViewer(user, req.user),
-      artworks,
-      ownedArtworks,
+      artworks: artworks.map(sanitizeArt),
+      ownedArtworks: ownedArtworks.map(sanitizeArt),
       recentCommissionsCount: commissions.length
     });
   } catch (err) {

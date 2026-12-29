@@ -781,18 +781,20 @@ class Store {
         commission.escrowValidator.isHeld = true;
         commission.escrowValidator.heldAmount = commission.price;
         commission.escrowValidator.heldAt = now;
-        commission.escrowValidator.validationNote = "Funds safely locked in ArtEX Escrow Validator.";
+        commission.escrowValidator.validationNote = "Средства заморожены на эскроу-счёте ArtEX.";
+      } else if (newStatus === 'revision_requested') {
+        commission.escrowValidator.validationNote = "Клиент запросил правки. Средства остаются защищены в ArtEX Escrow.";
       } else if (newStatus === 'completed') {
         commission.escrowValidator.isHeld = false;
         commission.escrowValidator.releasedAt = now;
-        commission.escrowValidator.validationNote = "Funds released to artist upon verified client approval.";
+        commission.escrowValidator.validationNote = "Средства переведены художнику, чистый оригинал открыт клиенту.";
       } else if (newStatus === 'disputed') {
-        commission.escrowValidator.validationNote = "Dispute opened. Funds frozen pending moderator review.";
+        commission.escrowValidator.validationNote = "Подана апелляция. Средства заморожены до ручной проверки разработчиками ArtEX.";
       } else if (newStatus === 'cancelled') {
         commission.escrowValidator.isHeld = false;
-        commission.escrowValidator.validationNote = prevStatus === 'payment_held' || prevStatus === 'disputed'
-          ? "Commission cancelled. Held funds refunded to client."
-          : "Commission cancelled prior to escrow release.";
+        commission.escrowValidator.validationNote = ['payment_held', 'in_progress', 'revision_requested', 'delivered', 'disputed'].includes(prevStatus)
+          ? "Сделка отменена. Замороженные средства возвращены клиенту (100%)."
+          : "Сделка отменена до оплаты.";
       }
 
       commission.timeline.push({
@@ -829,7 +831,7 @@ class Store {
       await this._incrementUserStats(updatedCommission.clientId, { fundedAmount: updatedCommission.price });
     } else if (newStatus === 'completed' && prevStatus !== 'completed') {
       await this._incrementUserStats(updatedCommission.artistId, { completedCommissions: 1, activeOrders: -1 });
-    } else if (newStatus === 'cancelled' && ['payment_held', 'in_progress', 'delivered', 'disputed'].includes(prevStatus)) {
+    } else if (newStatus === 'cancelled' && ['payment_held', 'in_progress', 'revision_requested', 'delivered', 'disputed'].includes(prevStatus)) {
       await this._incrementUserStats(updatedCommission.artistId, { activeOrders: -1 });
     }
 
@@ -839,19 +841,25 @@ class Store {
   async submitDelivery(id, deliveryData) {
     const now = new Date().toISOString();
 
-    if (isDbConnected()) {
-      const commission = await Commission.findOne({ id });
-      if (!commission) return null;
+    const applyDelivery = (commission) => {
+      const prevVersion = (commission.delivery && Number(commission.delivery.version)) || 0;
       commission.delivery = {
         ...deliveryData,
+        version: prevVersion + 1,
         submittedAt: now
       };
       commission.status = "delivered";
       commission.timeline.push({
         status: "delivered",
         timestamp: now,
-        note: "Artist submitted deliverable files for review."
+        note: `Художник загрузил работу (версия #${prevVersion + 1}) на проверку ИИ и заказчику.`
       });
+    };
+
+    if (isDbConnected()) {
+      const commission = await Commission.findOne({ id });
+      if (!commission) return null;
+      applyDelivery(commission);
       await commission.save();
       const plain = commission.toObject();
       delete plain._id;
@@ -861,18 +869,142 @@ class Store {
 
     const commission = this.data.commissions.find(c => c.id === id);
     if (!commission) return null;
-    commission.delivery = {
-      ...deliveryData,
-      submittedAt: now
-    };
-    commission.status = "delivered";
-    commission.timeline.push({
-      status: "delivered",
-      timestamp: now,
-      note: "Artist submitted deliverable files for review."
-    });
+    applyDelivery(commission);
     this._saveLocal();
     return commission;
+  }
+
+  async requestCommissionRevision(id, { requestedBy, comment }) {
+    const now = new Date().toISOString();
+    const applyRev = (commission) => {
+      commission.revisions = Array.isArray(commission.revisions) ? commission.revisions : [];
+      commission.revisions.push({ requestedBy, comment, timestamp: now });
+      commission.status = 'revision_requested';
+      commission.escrowValidator = commission.escrowValidator || {};
+      commission.escrowValidator.validationNote = 'Заказчик запросил правки. Ожидается обновлённая версия от художника.';
+      commission.timeline.push({
+        status: 'revision_requested',
+        timestamp: now,
+        note: `Запрошены правки: ${comment}`
+      });
+    };
+
+    if (isDbConnected()) {
+      const commission = await Commission.findOne({ id });
+      if (!commission) return null;
+      applyRev(commission);
+      await commission.save();
+      const plain = commission.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+
+    const commission = this.data.commissions.find(c => c.id === id);
+    if (!commission) return null;
+    applyRev(commission);
+    this._saveLocal();
+    return commission;
+  }
+
+  async openCommissionAppeal(id, appealData) {
+    const now = new Date().toISOString();
+    const applyAppeal = (commission) => {
+      commission.appeal = {
+        isOpen: true,
+        filedByRole: appealData.filedByRole,
+        filedById: appealData.filedById,
+        filedByName: appealData.filedByName,
+        reason: appealData.reason,
+        proofNote: appealData.proofNote || '',
+        filedAt: now,
+        decision: null,
+        resolvedBy: null,
+        resolutionNote: '',
+        resolvedAt: null
+      };
+      commission.status = 'disputed';
+      commission.escrowValidator = commission.escrowValidator || {};
+      commission.escrowValidator.validationNote = `Апелляция от ${appealData.filedByRole === 'artist' ? 'художника' : 'клиента'} на проверке у разработчиков ArtEX.`;
+      commission.timeline.push({
+        status: 'disputed',
+        timestamp: now,
+        note: `Подана апелляция (${appealData.filedByRole === 'artist' ? 'художник' : 'клиент'}): ${appealData.reason}`
+      });
+    };
+
+    if (isDbConnected()) {
+      const commission = await Commission.findOne({ id });
+      if (!commission) return null;
+      applyAppeal(commission);
+      await commission.save();
+      const plain = commission.toObject();
+      delete plain._id;
+      delete plain.__v;
+      return plain;
+    }
+
+    const commission = this.data.commissions.find(c => c.id === id);
+    if (!commission) return null;
+    applyAppeal(commission);
+    this._saveLocal();
+    return commission;
+  }
+
+  async resolveCommissionAppeal(id, { decision, resolvedBy, resolutionNote }) {
+    const now = new Date().toISOString();
+    const targetStatus = decision === 'favor_artist' ? 'completed' : 'cancelled';
+
+    const applyResolve = (commission) => {
+      const prevStatus = commission.status;
+      commission.appeal = {
+        ...(commission.appeal || {}),
+        isOpen: false,
+        decision,
+        resolvedBy,
+        resolutionNote,
+        resolvedAt: now
+      };
+      commission.status = targetStatus;
+      commission.escrowValidator = commission.escrowValidator || {};
+      commission.escrowValidator.isHeld = false;
+      if (targetStatus === 'completed') {
+        commission.escrowValidator.releasedAt = now;
+        commission.escrowValidator.validationNote = `Апелляция решена разработчиками в пользу художника. Выплата произведена.`;
+      } else {
+        commission.escrowValidator.validationNote = `Апелляция решена разработчиками в пользу клиента. 100% средств возвращено.`;
+      }
+      commission.timeline.push({
+        status: targetStatus,
+        timestamp: now,
+        note: `Вердикт разработчика (${decision === 'favor_artist' ? 'в пользу художника' : 'в пользу клиента'}): ${resolutionNote}`
+      });
+      return prevStatus;
+    };
+
+    let updated;
+    if (isDbConnected()) {
+      const commission = await Commission.findOne({ id });
+      if (!commission) return null;
+      applyResolve(commission);
+      await commission.save();
+      updated = commission.toObject();
+      delete updated._id;
+      delete updated.__v;
+    } else {
+      const commission = this.data.commissions.find(c => c.id === id);
+      if (!commission) return null;
+      applyResolve(commission);
+      this._saveLocal();
+      updated = commission;
+    }
+
+    if (targetStatus === 'completed') {
+      await this._incrementUserStats(updated.artistId, { completedCommissions: 1, activeOrders: -1 });
+    } else {
+      await this._incrementUserStats(updated.artistId, { activeOrders: -1 });
+    }
+    return updated;
   }
 
   // --- Chats ---

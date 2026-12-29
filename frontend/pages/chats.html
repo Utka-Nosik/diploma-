@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ArtEX — Сделки и Чаты (Escrow Validator)</title>
+  <title>ArtEX — Сделки, ИИ-проверка и Арбитраж</title>
   <link rel="stylesheet" href="/css/main.css">
   <style>
     .chats-layout {
       display: grid;
       grid-template-columns: 320px 1fr;
       gap: 20px;
-      height: calc(100vh - 170px);
-      min-height: 600px;
+      align-items: start;
+      min-height: calc(100vh - 165px);
     }
 
     /* Left Sidebar */
@@ -22,13 +22,40 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      position: sticky;
+      top: 80px;
+      max-height: calc(100vh - 104px);
     }
     .sidebar-header {
-      padding: 16px 20px;
+      padding: 14px 18px;
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+    }
+    .sidebar-filters {
+      display: none;
+      padding: 8px 12px;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .sidebar-filter-btn {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .sidebar-filter-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
     }
     .deals-list {
       flex: 1;
@@ -36,13 +63,13 @@
       list-style: none;
     }
     .deal-item {
-      padding: 16px 18px;
+      padding: 14px 16px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
       transition: var(--transition);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
     .deal-item:hover,
     .deal-item.active {
@@ -56,17 +83,17 @@
     }
     .deal-item-title {
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       color: var(--text-main);
     }
     .deal-item-price {
       font-weight: 800;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       color: var(--primary);
       white-space: nowrap;
     }
     .deal-item-participants {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--text-muted);
     }
 
@@ -81,21 +108,31 @@
     }
 
     .contract-header {
-      padding: 16px 24px;
+      padding: 14px 22px;
       border-bottom: 1px solid var(--border);
       background: #fafafa;
     }
     .contract-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 8px;
     }
     .contract-title {
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       font-weight: 800;
       color: var(--text-main);
+    }
+    .brief-strip {
+      font-size: 0.83rem;
+      color: var(--text-main);
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      line-height: 1.4;
     }
 
     /* Visual Escrow Stepper */
@@ -104,13 +141,13 @@
       align-items: center;
       justify-content: space-between;
       position: relative;
-      margin-top: 10px;
+      margin-top: 6px;
       padding: 0 10px;
     }
     .stepper::before {
       content: '';
       position: absolute;
-      top: 14px;
+      top: 13px;
       left: 20px;
       right: 20px;
       height: 3px;
@@ -121,23 +158,22 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       position: relative;
       z-index: 2;
     }
     .step-circle {
-      width: 30px;
-      height: 30px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       background: var(--surface);
       border: 2px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 700;
       color: var(--text-muted);
-      transition: var(--transition);
     }
     .step-node.completed .step-circle {
       background: var(--success);
@@ -150,7 +186,7 @@
       color: white;
     }
     .step-label {
-      font-size: 0.73rem;
+      font-size: 0.71rem;
       font-weight: 600;
       color: var(--text-muted);
     }
@@ -161,11 +197,11 @@
 
     /* Actions Bar */
     .actions-bar {
-      padding: 10px 24px;
+      padding: 10px 22px;
       background: var(--bg);
       border-bottom: 1px solid var(--border);
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
       flex-wrap: wrap;
     }
@@ -175,37 +211,106 @@
       color: var(--text-muted);
       margin-right: 4px;
     }
-    .delivery-banner {
+
+    /* Delivery & AI Guard Banner */
+    .delivery-panel {
       display: none;
-      padding: 10px 24px;
-      background: #f0fdf4;
-      border-bottom: 1px solid #bbf7d0;
-      font-size: 0.88rem;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+      gap: 14px;
+      flex-direction: column;
+    }
+    .delivery-row {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
       flex-wrap: wrap;
+    }
+    .delivery-thumb-box {
+      width: 136px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .ai-guard-box {
+      flex: 1;
+      min-width: 240px;
+      padding: 10px 13px;
+      border-radius: 8px;
+      border: 1px solid #bbf7d0;
+      background: #f0fdf4;
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+    .ai-guard-box.warn {
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+    .ai-guard-box.danger {
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+    .ai-metrics {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 6px 0;
+    }
+    .ai-metric-chip {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+
+    /* Developer Arbitration Panel */
+    .appeal-panel {
+      display: none;
+      padding: 14px 22px;
+      background: #fffbeb;
+      border-bottom: 2px solid #f59e0b;
+      font-size: 0.85rem;
+      line-height: 1.45;
+    }
+    .appeal-compare-grid {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+    }
+    .appeal-thumb {
+      width: 92px;
+      height: 70px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
     }
 
     /* Message Stream */
     .messages-stream {
-      flex: 1;
-      padding: 24px;
+      min-height: 260px;
+      max-height: 440px;
+      padding: 18px 22px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       background: #fafafc;
     }
     .msg {
-      max-width: 75%;
-      padding: 12px 16px;
+      max-width: 78%;
+      padding: 10px 15px;
       border-radius: 12px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       line-height: 1.45;
       display: flex;
       flex-direction: column;
       gap: 4px;
+      white-space: pre-line;
     }
     .msg-client {
       align-self: flex-start;
@@ -220,44 +325,43 @@
     }
     .msg-system {
       align-self: center;
-      max-width: 85%;
-      background: #f1f2f6;
-      border: 1px dashed var(--info);
+      max-width: 88%;
+      background: #f1f5f9;
+      border: 1px dashed var(--primary);
       color: var(--text-main);
       text-align: center;
-      font-size: 0.85rem;
-      border-radius: 20px;
-      padding: 8px 20px;
+      font-size: 0.83rem;
+      border-radius: 12px;
+      padding: 8px 16px;
     }
     .msg-author {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      opacity: 0.75;
+      opacity: 0.78;
     }
     .msg-time {
-      font-size: 0.7rem;
+      font-size: 0.69rem;
       align-self: flex-end;
       opacity: 0.65;
     }
 
     /* Input Bar */
     .chat-input-row {
-      padding: 16px 24px;
+      padding: 12px 22px;
       border-top: 1px solid var(--border);
       background: var(--surface);
       display: flex;
-      gap: 12px;
+      gap: 10px;
     }
     .chat-input {
       flex: 1;
-      padding: 12px 18px;
+      padding: 11px 16px;
       border-radius: 24px;
       border: 1px solid var(--border);
       outline: none;
-      font-size: 0.95rem;
+      font-size: 0.93rem;
     }
 
-    /* Auth Gate Card */
     .auth-gate {
       display: none;
       max-width: 520px;
@@ -281,27 +385,29 @@
     }
     .modal-box {
       background: white;
-      padding: 28px;
+      padding: 26px;
       border-radius: var(--radius);
       border: 1px solid var(--border);
-      width: 480px;
-      max-width: 92%;
+      width: 500px;
+      max-width: 93%;
+      max-height: 92vh;
+      overflow-y: auto;
     }
     .form-group {
-      margin-bottom: 14px;
+      margin-bottom: 13px;
     }
     .form-group label {
       display: block;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 700;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       color: var(--text-main);
     }
     .form-group input,
     .form-group textarea,
     .form-group select {
       width: 100%;
-      padding: 10px 14px;
+      padding: 9px 13px;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.9rem;
@@ -313,7 +419,7 @@
         height: auto;
       }
       .chat-pane {
-        min-height: 520px;
+        min-height: 560px;
       }
     }
   </style>
@@ -343,22 +449,26 @@
   </header>
   <script src="/js/shell.js"></script>
 
-  <main class="main-content" style="padding-top: 18px;">
+  <main class="main-content" style="padding-top: 16px;">
     <!-- Guest Gate -->
     <section id="auth-gate" class="auth-gate">
       <h2 style="margin-bottom: 10px;">Войдите, чтобы открыть сделки и чаты</h2>
       <p style="color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
-        Переписка по заказам и управление ArtEX Escrow доступны только авторизованным участникам сделки.
+        Переписка по заказам, ИИ-проверка работ, безопасный эскроу и арбитраж доступны авторизованным участникам сделки.
       </p>
-      <a href="/pages/login.html?next=%2Fpages%2Fchats.html" class="btn">Войти / Регистрация</a>
+      <a href="/pages/login.html?next=%2Fpages%2Fchats.html" class="btn">Войти в 1 клик</a>
     </section>
 
     <div class="chats-layout" id="chats-layout">
       <!-- Left Sidebar: Deals -->
       <aside class="chats-sidebar">
         <div class="sidebar-header">
-          <strong style="font-size: 0.95rem;">Мои сделки</strong>
+          <strong id="sidebar-title" style="font-size: 0.94rem;">Мои сделки</strong>
           <button class="btn btn-sm" onclick="openNewModal()">+ Заказать</button>
+        </div>
+        <div class="sidebar-filters" id="mod-filters">
+          <button type="button" class="sidebar-filter-btn active" id="flt-all" onclick="setSidebarFilter('all')">Все сделки</button>
+          <button type="button" class="sidebar-filter-btn" id="flt-appeals" onclick="setSidebarFilter('disputed')">⚖️ Апелляции (0)</button>
         </div>
         <ul id="deals-list" class="deals-list">
           <li style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
@@ -374,15 +484,17 @@
           <div class="contract-top">
             <div>
               <h2 id="c-title" class="contract-title">Выберите сделку слева</h2>
-              <div id="c-parties" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 3px;">
+              <div id="c-parties" style="font-size: 0.83rem; color: var(--text-muted); margin-top: 3px;">
                 Участники сделки
               </div>
             </div>
             <div style="text-align: right;">
-              <div id="c-price" style="font-size: 1.3rem; font-weight: 800; color: var(--primary);">—</div>
+              <div id="c-price" style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">—</div>
               <span id="c-status-badge" class="badge badge-held">—</span>
             </div>
           </div>
+
+          <div class="brief-strip" id="c-brief" style="display: none;"></div>
 
           <!-- Escrow Stepper -->
           <div class="stepper" id="escrow-stepper">
@@ -396,7 +508,7 @@
             </div>
             <div class="step-node" data-step="payment_held">
               <div class="step-circle">3</div>
-              <span class="step-label">Escrow</span>
+              <span class="step-label">Оплата</span>
             </div>
             <div class="step-node" data-step="in_progress">
               <div class="step-circle">4</div>
@@ -404,7 +516,7 @@
             </div>
             <div class="step-node" data-step="delivered">
               <div class="step-circle">5</div>
-              <span class="step-label">Сдача</span>
+              <span class="step-label">ИИ & Проверка</span>
             </div>
             <div class="step-node" data-step="completed">
               <div class="step-circle">6</div>
@@ -415,19 +527,22 @@
 
         <!-- Role-aware Escrow Actions Bar -->
         <div class="actions-bar" id="actions-bar">
-          <span class="actions-label">Действия Escrow:</span>
+          <span class="actions-label">Действия:</span>
           <span style="font-size: 0.82rem; color: var(--text-muted);">Выберите сделку</span>
         </div>
 
-        <!-- Delivery Preview Banner -->
-        <div class="delivery-banner" id="delivery-banner"></div>
+        <!-- Appeal / Developer Arbitration Panel -->
+        <div class="appeal-panel" id="appeal-panel"></div>
+
+        <!-- Delivery Preview + AI Verification Panel -->
+        <div class="delivery-panel" id="delivery-panel"></div>
 
         <!-- Messages Stream -->
         <div class="messages-stream" id="messages-stream"></div>
 
         <!-- Input Bar -->
         <div class="chat-input-row">
-          <input type="text" id="chat-msg-input" class="chat-input" placeholder="Напишите сообщение о деталях заказа..." onkeydown="if(event.key === 'Enter') sendMsg()">
+          <input type="text" id="chat-msg-input" class="chat-input" placeholder="Напишите сообщение по заказу..." onkeydown="if(event.key === 'Enter') sendMsg()">
           <button class="btn" onclick="sendMsg()">Отправить ➔</button>
         </div>
       </section>
@@ -437,7 +552,7 @@
   <!-- Modal: New Commission Request -->
   <div class="modal-overlay" id="modal-new">
     <div class="modal-box">
-      <h3 style="margin-bottom: 16px;">🛡️ Новая безопасная сделка ArtEX</h3>
+      <h3 style="margin-bottom: 14px;">🛡️ Новый заказ через безопасную сделку</h3>
       <div class="form-group">
         <label for="modal-artist">Художник</label>
         <select id="modal-artist"></select>
@@ -447,8 +562,8 @@
         <input type="text" id="modal-title" placeholder="Например, Аниме арт персонажа">
       </div>
       <div class="form-group">
-        <label for="modal-desc">Описание задачи</label>
-        <textarea id="modal-desc" rows="2" placeholder="Пожелания по стилю, формату и деталям..."></textarea>
+        <label for="modal-desc">Подробное ТЗ (используется при проверке и апелляции)</label>
+        <textarea id="modal-desc" rows="3" placeholder="Опишите стиль, цвета, позу, фон и важные детали..."></textarea>
       </div>
       <div class="form-group">
         <label for="modal-price">Бюджет сделки (KZT)</label>
@@ -466,32 +581,87 @@
     </div>
   </div>
 
-  <!-- Modal: Submit Delivery Preview -->
+  <!-- Modal: Submit Delivery (auto-watermarked preview + locked original + AI Verification) -->
   <div class="modal-overlay" id="modal-deliver">
     <div class="modal-box">
-      <h3 style="margin-bottom: 14px;">📤 Сдать работу на проверку</h3>
+      <h3 style="margin-bottom: 10px;">📤 Сдать готовую работу на проверку</h3>
+      <p style="font-size: 0.82rem; color: #115e59; background: #f0fdfa; border: 1px solid #99f6e4; padding: 9px 11px; border-radius: 8px; margin-bottom: 12px;">
+        🔒 Клиент увидит только защищённую версию с водяным знаком. Чистый оригинал откроется ему <strong>только после оплаты/одобрения</strong>. ArtEX AI Guard проверит работу на ИИ и сравнит стиль с вашим портфолио.
+      </p>
       <div class="form-group">
-        <label for="deliver-file">Загрузить превью с устройства</label>
+        <label for="deliver-file">Загрузить готовую работу с устройства (рекомендуется)</label>
         <input type="file" id="deliver-file" accept="image/*">
+        <div id="deliver-file-hint" style="font-size:0.78rem;color:#115e59;margin-top:4px;"></div>
       </div>
       <div class="form-group">
-        <label for="deliver-url">Или вставьте ссылку на превью (URL)</label>
+        <label for="deliver-url">Или вставьте ссылку на изображение (URL)</label>
         <input type="url" id="deliver-url" placeholder="https://...">
       </div>
       <div class="form-group">
         <label for="deliver-comment">Комментарий заказчику</label>
-        <textarea id="deliver-comment" rows="3" placeholder="Готов финальный рендер, жду подтверждения!"></textarea>
+        <textarea id="deliver-comment" rows="3" placeholder="Готов финальный рендер, посмотрите детали!"></textarea>
       </div>
       <div id="modal-deliver-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px;"></div>
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
         <button class="btn btn-secondary" onclick="closeDeliverModal()">Отмена</button>
-        <button class="btn" onclick="submitDeliveryOrder()">Отправить превью</button>
+        <button class="btn" id="deliver-submit-btn" onclick="submitDeliveryOrder()">Проверить ИИ и отправить</button>
       </div>
     </div>
   </div>
 
+  <!-- Modal: Request Revisions (Client specifies what to fix) -->
+  <div class="modal-overlay" id="modal-revision">
+    <div class="modal-box">
+      <h3 style="margin-bottom: 10px;">✏️ Запросить правки у художника</h3>
+      <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 12px;">
+        Напишите конкретно, что нужно поправить. Деньги останутся на эскроу ArtEX, пока художник загружает обновлённую версию.
+      </p>
+      <div class="form-group">
+        <label for="revision-comment">Что именно нужно исправить?</label>
+        <textarea id="revision-comment" rows="4" placeholder="Например: сделайте фон чуть темнее и поправьте цвет глаз на зелёный..."></textarea>
+      </div>
+      <div id="modal-revision-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn btn-secondary" onclick="closeRevisionModal()">Отмена</button>
+        <button class="btn" id="revision-submit-btn" onclick="submitRevisionRequest()">Отправить на правки</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Open Appeal to ArtEX Developers (Client OR Artist) -->
+  <div class="modal-overlay" id="modal-appeal">
+    <div class="modal-box">
+      <h3 id="appeal-modal-title" style="margin-bottom: 10px;">⚖️ Подать апелляцию разработчикам ArtEX</h3>
+      <p id="appeal-modal-desc" style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 12px;"></p>
+      <div class="form-group">
+        <label for="appeal-reason">Причина апелляции (обязательно)</label>
+        <textarea id="appeal-reason" rows="3" placeholder="Опишите ситуацию подробно..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="appeal-proof">Доказательства / WIP-этапы / ссылка на слои (по желанию)</label>
+        <textarea id="appeal-proof" rows="2" placeholder="Например: ссылка на скетчи/слои PSD или цитата из ТЗ..."></textarea>
+      </div>
+      <div id="modal-appeal-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn btn-secondary" onclick="closeAppealModal()">Отмена</button>
+        <button class="btn" id="appeal-submit-btn" onclick="submitAppeal()">Отправить разработчикам</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Protected Preview Lightbox -->
+  <div class="modal-overlay" id="modal-preview" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box" style="width: 680px; padding: 18px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong id="preview-modal-title">Защищённый просмотр работы</strong>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-preview').style.display='none'">Закрыть</button>
+      </div>
+      <div id="preview-modal-body"></div>
+    </div>
+  </div>
+
   <footer class="footer">
-    <p>ArtEX Kazakhstan — Safe Artist-Client Commission Exchange • Дипломный проект</p>
+    <p>ArtEX Kazakhstan — Безопасная платформа для художников и заказчиков</p>
   </footer>
 
   <script src="/js/api.js"></script>
@@ -502,16 +672,8 @@
     let commissions = [];
     let artistsList = [];
     let currentCommission = null;
-
-    const ACTION_META = {
-      accepted: { label: '✅ Принять заказ', cls: 'btn btn-sm' },
-      payment_held: { label: '🔒 Заморозить в Escrow', cls: 'btn btn-sm' },
-      in_progress: { label: '🎨 В работу', cls: 'btn btn-sm btn-secondary' },
-      delivered: { label: '📤 Сдать результат', cls: 'btn btn-sm', isDeliverModal: true },
-      completed: { label: '🎉 Подтвердить & Выплатить', cls: 'btn btn-sm btn-success' },
-      disputed: { label: '⚠️ Открыть спор', cls: 'btn btn-sm btn-secondary' },
-      cancelled: { label: '❌ Отменить', cls: 'btn btn-sm btn-secondary' }
-    };
+    let sidebarFilter = 'all';
+    let preparedDelivery = null;
 
     async function init() {
       activeUser = await ArtEX_Auth.initSession(document.getElementById('nav-user'));
@@ -521,14 +683,32 @@
         return;
       }
 
+      if (activeUser.role === 'moderator') {
+        document.getElementById('sidebar-title').textContent = '🛡️ Арбитраж и сделки';
+        document.getElementById('mod-filters').style.display = 'flex';
+      }
+
       await Promise.all([loadArtists(), loadCommissions()]);
 
-      // Support deep links from Gallery / Profile (?artistId=...&price=...&tier=...)
       const params = new URLSearchParams(window.location.search);
       const preArtist = params.get('artistId');
       if (preArtist && preArtist !== activeUser.id) {
         openNewModal(preArtist, params.get('price'), params.get('tier'));
       }
+    }
+
+    function setSidebarFilter(flt) {
+      sidebarFilter = flt;
+      document.getElementById('flt-all').classList.toggle('active', flt === 'all');
+      document.getElementById('flt-appeals').classList.toggle('active', flt === 'disputed');
+      renderDealsList(getFilteredCommissions());
+    }
+
+    function getFilteredCommissions() {
+      if (sidebarFilter === 'disputed') {
+        return commissions.filter(c => c.status === 'disputed');
+      }
+      return commissions;
     }
 
     async function loadArtists() {
@@ -551,18 +731,25 @@
     async function loadCommissions() {
       try {
         commissions = await ArtEX_API.commissions.getAll();
-        renderDealsList(commissions);
-        if (commissions.length > 0) {
-          const keep = currentCommission && commissions.find(c => c.id === currentCommission.id);
-          await selectCommission(keep ? keep.id : commissions[0].id);
+        const disputedCount = commissions.filter(c => c.status === 'disputed').length;
+        const appealBtn = document.getElementById('flt-appeals');
+        if (appealBtn) appealBtn.textContent = `⚖️ Апелляции (${disputedCount})`;
+
+        const visible = getFilteredCommissions();
+        renderDealsList(visible);
+        if (visible.length > 0) {
+          const keep = currentCommission && visible.find(c => c.id === currentCommission.id);
+          await selectCommission(keep ? keep.id : visible[0].id);
         } else {
           document.getElementById('deals-list').innerHTML = `
             <li style="padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
-              У вас пока нет сделок. Нажмите «+ Заказать», чтобы создать первую.
+              ${sidebarFilter === 'disputed'
+                ? 'Открытых апелляций сейчас нет.'
+                : 'У вас пока нет сделок. Нажмите «+ Заказать», чтобы создать первую.'}
             </li>
           `;
           document.getElementById('messages-stream').innerHTML = `
-            <div class="msg msg-system">Здесь появится переписка и журнал ArtEX Validator после создания сделки.</div>
+            <div class="msg msg-system">Здесь появится переписка, отчёты ИИ-проверки и журнал ArtEX Escrow.</div>
           `;
         }
       } catch (err) {
@@ -577,14 +764,17 @@
 
     function renderDealsList(list) {
       const container = document.getElementById('deals-list');
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        container.innerHTML = `<li style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">Список пуст</li>`;
+        return;
+      }
       container.innerHTML = list.map(c => `
         <li class="deal-item ${currentCommission && currentCommission.id === c.id ? 'active' : ''}" onclick="selectCommission('${esc(c.id)}')">
           <div class="deal-item-header">
             <span class="deal-item-title">${esc(c.title)}</span>
             <span class="deal-item-price">${Number(c.price || 0).toLocaleString()} ₸</span>
           </div>
-          <div class="deal-item-participants">Художник: @${esc(c.artistName)} • Заказчик: @${esc(c.clientName)}</div>
+          <div class="deal-item-participants">Художник: @${esc(c.artistName)} • Клиент: @${esc(c.clientName)}</div>
           <div><span class="badge ${getBadgeClass(c.status)}">${formatStatus(c.status)}</span></div>
         </li>
       `).join('');
@@ -600,12 +790,20 @@
       }
       if (!currentCommission) return;
 
-      renderDealsList(commissions);
+      renderDealsList(getFilteredCommissions());
 
       document.getElementById('c-title').innerText = currentCommission.title;
       document.getElementById('c-parties').innerText =
-        `Художник: @${currentCommission.artistName}  |  Заказчик: @${currentCommission.clientName}  |  Срок: ${currentCommission.deadline || 'Договорной'}`;
+        `Художник: @${currentCommission.artistName}  |  Клиент: @${currentCommission.clientName}  |  Срок: ${currentCommission.deadline || 'Договорной'}`;
       document.getElementById('c-price').innerText = `${Number(currentCommission.price || 0).toLocaleString()} ₸`;
+
+      const briefEl = document.getElementById('c-brief');
+      if (currentCommission.description) {
+        briefEl.style.display = 'block';
+        briefEl.innerHTML = `<strong>📋 Исходное ТЗ заказа:</strong> ${esc(currentCommission.description)}`;
+      } else {
+        briefEl.style.display = 'none';
+      }
 
       const badge = document.getElementById('c-status-badge');
       badge.className = `badge ${getBadgeClass(currentCommission.status)}`;
@@ -613,57 +811,236 @@
 
       updateStepper(currentCommission.status);
       renderActionsBar(currentCommission);
-      renderDeliveryBanner(currentCommission);
+      renderDeliveryPanel(currentCommission);
+      await renderAppealPanel(currentCommission);
       await loadChatForCommission(currentCommission.id);
     }
 
     function renderActionsBar(commission) {
       const bar = document.getElementById('actions-bar');
-      const actions = Array.isArray(commission.allowedActions) ? commission.allowedActions : [];
-      if (actions.length === 0) {
-        bar.innerHTML = `<span class="actions-label">Действия Escrow:</span>
-          <span style="font-size: 0.82rem; color: var(--text-muted);">
-            ${['completed', 'cancelled'].includes(commission.status)
-              ? 'Сделка закрыта.'
-              : 'Ожидается действие второй стороны или модератора.'}
-          </span>`;
+      const isClient = activeUser && activeUser.id === commission.clientId;
+      const isArtist = activeUser && activeUser.id === commission.artistId;
+      const isMod = activeUser && activeUser.role === 'moderator';
+      const st = commission.status;
+      const btns = [];
+
+      if (st === 'requested') {
+        if (isArtist || isMod) btns.push(`<button class="btn btn-sm" onclick="updateDealStatus('accepted')">✅ Принять заказ</button>`);
+        if (isClient || isArtist || isMod) btns.push(`<button class="btn btn-sm btn-secondary" onclick="updateDealStatus('cancelled')">❌ Отменить заявку</button>`);
+      } else if (st === 'accepted') {
+        if (isClient || isMod) btns.push(`<button class="btn btn-sm" onclick="updateDealStatus('payment_held')">🔒 Оплатить в Escrow (${Number(commission.price).toLocaleString()} ₸)</button>`);
+        if (isClient || isArtist || isMod) btns.push(`<button class="btn btn-sm btn-secondary" onclick="updateDealStatus('cancelled')">❌ Отменить</button>`);
+      } else if (st === 'payment_held') {
+        if (isArtist || isMod) btns.push(`<button class="btn btn-sm" onclick="updateDealStatus('in_progress')">🎨 Начать рисовать</button>`);
+        if (isClient || isArtist) btns.push(`<button class="btn btn-sm btn-secondary" onclick="openAppealModal()">⚖️ Подать апелляцию</button>`);
+      } else if (st === 'in_progress' || st === 'revision_requested') {
+        if (isArtist || isMod) {
+          btns.push(`<button class="btn btn-sm" onclick="openDeliverModal()">📤 ${st === 'revision_requested' ? 'Загрузить исправленную работу' : 'Сдать готовую работу'}</button>`);
+        }
+        if (isClient || isArtist) btns.push(`<button class="btn btn-sm btn-secondary" onclick="openAppealModal()">⚖️ Подать апелляцию</button>`);
+      } else if (st === 'delivered') {
+        if (isClient) {
+          btns.push(`<button class="btn btn-sm btn-success" onclick="updateDealStatus('completed')">✅ Одобрить и перевести оплату художнику</button>`);
+          btns.push(`<button class="btn btn-sm btn-secondary" onclick="openRevisionModal()">✏️ Запросить правки</button>`);
+          btns.push(`<button class="btn btn-sm btn-secondary" onclick="openAppealModal()">⚖️ Подать апелляцию разработчикам</button>`);
+        }
+        if (isArtist) {
+          btns.push(`<button class="btn btn-sm btn-secondary" onclick="openDeliverModal()">🔄 Загрузить новую версию</button>`);
+          const aiVerdict = commission.delivery && commission.delivery.aiVerification && commission.delivery.aiVerification.verdict;
+          const appealLabel = aiVerdict && aiVerdict !== 'verified_authentic'
+            ? '⚖️ Оспорить ИИ-проверку (Апелляция разработчикам)'
+            : '⚖️ Подать апелляцию разработчикам';
+          btns.push(`<button class="btn btn-sm ${aiVerdict && aiVerdict !== 'verified_authentic' ? '' : 'btn-secondary'}" onclick="openAppealModal()">${appealLabel}</button>`);
+        }
+      } else if (st === 'disputed') {
+        if (isMod) {
+          btns.push(`<span style="font-size:0.84rem;font-weight:700;color:#b45309;">⚖️ Вынесите решение по апелляции в панели арбитража ниже ↓</span>`);
+        } else {
+          btns.push(`<span style="font-size:0.84rem;color:#b45309;">⚖️ Апелляция на проверке у разработчиков ArtEX. Средства заморожены до решения.</span>`);
+        }
+      } else if (st === 'completed') {
+        btns.push(`<span style="font-size:0.84rem;color:#15803d;font-weight:700;">🎉 Сделка завершена: оплата переведена художнику, чистый оригинал открыт клиенту.</span>`);
+      } else if (st === 'cancelled') {
+        btns.push(`<span style="font-size:0.84rem;color:var(--text-muted);">Сделка закрыта / отменена.</span>`);
+      }
+
+      if (btns.length === 0) {
+        bar.innerHTML = `<span class="actions-label">Статус:</span><span style="font-size:0.82rem;color:var(--text-muted);">Ожидается действие второй стороны.</span>`;
+      } else {
+        bar.innerHTML = `<span class="actions-label">Действия:</span>${btns.join('')}`;
+      }
+    }
+
+    function renderDeliveryPanel(commission) {
+      const panel = document.getElementById('delivery-panel');
+      if (!commission.delivery || !commission.delivery.previewUrl) {
+        panel.style.display = 'none';
         return;
       }
 
-      const buttonsHtml = actions.map(st => {
-        const meta = ACTION_META[st] || { label: st, cls: 'btn btn-sm btn-secondary' };
-        const handler = meta.isDeliverModal
-          ? 'openDeliverModal()'
-          : `updateDealStatus('${esc(st)}')`;
-        return `<button class="${meta.cls}" onclick="${handler}">${meta.label}</button>`;
-      }).join('');
+      const d = commission.delivery;
+      const ai = d.aiVerification || null;
+      const unlocked = Boolean(d.hasUnlockedOriginal && commission.status === 'completed');
+      const isArtist = activeUser && activeUser.id === commission.artistId;
+      const isMod = activeUser && activeUser.role === 'moderator';
 
-      bar.innerHTML = `<span class="actions-label">Доступные действия:</span>${buttonsHtml}`;
+      let aiClass = '';
+      let aiTitle = '🤖 ArtEX AI Guard: проверка выполнена';
+      if (ai) {
+        if (ai.verdict === 'verified_authentic') {
+          aiTitle = '✅ ИИ-проверка пройдена: стиль художника подтверждён';
+        } else if (ai.verdict === 'style_mismatch') {
+          aiClass = 'warn';
+          aiTitle = '⚠️ ИИ-проверка: стиль отличается от портфолио художника';
+        } else if (ai.verdict === 'ai_suspected') {
+          aiClass = 'danger';
+          aiTitle = '🚨 ИИ-проверка: обнаружены признаки нейросети (ИИ)';
+        }
+      }
+
+      const thumbHtml = unlocked
+        ? `<img src="${esc(d.originalUrl || d.previewUrl)}" alt="Готовая работа" style="width:136px;height:104px;object-fit:cover;display:block;">`
+        : ArtEX_Auth.renderProtectedArt(d.previewUrl, commission.artistName, commission.title, 104);
+
+      const actionBtn = unlocked || isArtist || isMod
+        ? `<button type="button" class="btn btn-sm" onclick="downloadCommissionOriginal('${esc(commission.id)}')">⬇️ Скачать чистый оригинал</button>`
+        : `<button type="button" class="btn btn-sm btn-secondary" onclick="openProtectedPreview()">🔍 Открыть защищённое превью</button>`;
+
+      panel.style.display = 'flex';
+      panel.innerHTML = `
+        <div class="delivery-row">
+          <div class="delivery-thumb-box">${thumbHtml}</div>
+          <div class="ai-guard-box ${aiClass}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>${aiTitle} (версия #${d.version || 1})</strong>
+              ${actionBtn}
+            </div>
+            ${d.comment ? `<div style="margin-top:4px;color:var(--text-main);"><strong>Комментарий художника:</strong> ${esc(d.comment)}</div>` : ''}
+            ${ai ? `
+              <div class="ai-metrics">
+                <span class="ai-metric-chip">🤖 Подлинность (Не ИИ): ${ai.aiAuthenticityScore}%</span>
+                <span class="ai-metric-chip">🎨 Совпадение с портфолио: ${ai.portfolioStyleMatchScore}%</span>
+              </div>
+              <div>${esc(ai.summary || '')}</div>
+            ` : ''}
+          </div>
+        </div>
+      `;
     }
 
-    function renderDeliveryBanner(commission) {
-      const banner = document.getElementById('delivery-banner');
-      if (commission.delivery && commission.delivery.previewUrl) {
-        const url = commission.delivery.previewUrl;
-        const isDataImg = url.startsWith('data:image/');
-        banner.style.display = 'flex';
-        banner.innerHTML = `
-          <div style="display:flex;align-items:center;gap:12px;">
-            <img src="${esc(url)}" alt="Превью" style="width:46px;height:46px;object-fit:cover;border-radius:6px;border:1px solid #86efac;">
-            <span><strong>Превью работы сдано:</strong> ${esc(commission.delivery.comment || 'Готово к проверке')}</span>
-          </div>
-          ${isDataImg
-            ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.open().document.write('<img src=\\'${esc(url)}\\' style=\\'max-width:100%\\'>')">Открыть превью</button>`
-            : `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">Открыть превью</a>`}
+    function openProtectedPreview() {
+      if (!currentCommission || !currentCommission.delivery) return;
+      document.getElementById('preview-modal-title').textContent = `🔒 Защищённый просмотр — ${currentCommission.title}`;
+      document.getElementById('preview-modal-body').innerHTML = `
+        ${ArtEX_Auth.renderProtectedArt(currentCommission.delivery.previewUrl, currentCommission.artistName, currentCommission.title, 390)}
+        <p style="font-size:0.8rem;color:var(--text-muted);margin-top:10px;">
+          Оригинал без водяного знака откроется автоматически после того, как вы нажмёте «Одобрить и перевести оплату художнику».
+        </p>
+      `;
+      document.getElementById('modal-preview').style.display = 'flex';
+    }
+
+    async function downloadCommissionOriginal(commId) {
+      try {
+        const res = await ArtEX_API.commissions.downloadOriginal(commId);
+        ArtEX_Auth.downloadImage(res.originalUrl, `${(res.title || 'artex-commission').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.jpg`);
+        ArtEX_Auth.toast('Чистый оригинал без водяного знака открыт!', 'success');
+      } catch (err) {
+        ArtEX_Auth.toast(err.message || 'Не удалось скачать оригинал', 'error');
+      }
+    }
+
+    async function renderAppealPanel(commission) {
+      const panel = document.getElementById('appeal-panel');
+      const isMod = activeUser && activeUser.role === 'moderator';
+      const hasAppeal = commission.appeal && (commission.appeal.isOpen || commission.appeal.decision);
+
+      if (commission.status !== 'disputed' && !hasAppeal) {
+        panel.style.display = 'none';
+        return;
+      }
+
+      const ap = commission.appeal || {};
+      const filerLabel = ap.filedByRole === 'artist' ? 'Художник' : 'Заказчик';
+
+      if (commission.status !== 'disputed' && ap.decision) {
+        panel.style.display = 'block';
+        panel.style.background = '#f8fafc';
+        panel.style.borderBottomColor = 'var(--border)';
+        panel.innerHTML = `
+          <strong>⚖️ Итог апелляции (Разработчик @${esc(ap.resolvedBy || 'ArtEX')}):</strong>
+          ${ap.decision === 'favor_artist' ? 'Решено в пользу художника (средства выплачены, оригинал открыт клиенту).' : 'Решено в пользу клиента (100% оплаты возвращено).'}
+          ${ap.resolutionNote ? `<div>Комментарий: «${esc(ap.resolutionNote)}»</div>` : ''}
         `;
-      } else {
-        banner.style.display = 'none';
+        return;
+      }
+
+      panel.style.display = 'block';
+      panel.style.background = '#fffbeb';
+      panel.style.borderBottomColor = '#f59e0b';
+
+      let portfolioHtml = '';
+      if (isMod) {
+        try {
+          const artistProfile = await ArtEX_API.users.getById(commission.artistId);
+          const arts = (artistProfile && artistProfile.artworks) || [];
+          if (arts.length > 0) {
+            portfolioHtml = `
+              <div style="margin-top:8px;">
+                <strong>🖼️ Портфолио художника @${esc(commission.artistName)} (для сверки стиля глазами):</strong>
+                <div class="appeal-compare-grid">
+                  ${arts.slice(0, 4).map(a => `<img src="${esc(a.imageUrl)}" title="${esc(a.title)}" class="appeal-thumb" alt="${esc(a.title)}">`).join('')}
+                </div>
+              </div>
+            `;
+          }
+        } catch {
+          // ignore portfolio preview error
+        }
+      }
+
+      panel.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong>⚖️ Апелляция на ручной проверке у разработчиков ArtEX</strong>
+          <span class="badge badge-disputed">Подал: ${filerLabel} @${esc(ap.filedByName || 'Участник')}</span>
+        </div>
+        <div><strong>Причина:</strong> ${esc(ap.reason || 'Спор открыт участником сделки')}</div>
+        ${ap.proofNote ? `<div style="margin-top:4px;"><strong>Доказательства / WIP:</strong> ${esc(ap.proofNote)}</div>` : ''}
+        ${portfolioHtml}
+        ${isMod ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid #fcd34d;">
+            <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">Комментарий к вердикту разработчика:</label>
+            <input type="text" id="mod-resolve-note" placeholder="Например: сверили с портфолио и ТЗ, работа соответствует требованиям..." style="width:100%;padding:8px 10px;border:1px solid #d97706;border-radius:7px;margin-bottom:8px;background:#ffffff;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-success" onclick="resolveAppeal('favor_artist')">🎨 В пользу художника (Выплатить + открыть оригинал)</button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="resolveAppeal('favor_client')">🛍️ В пользу клиента (Вернуть 100% оплаты)</button>
+            </div>
+          </div>
+        ` : `<div style="margin-top:6px;font-size:0.8rem;color:#92400e;">Команда ArtEX проверит ТЗ, переписку, портфолио и сданную работу и вынесет решение.</div>`}
+      `;
+    }
+
+    async function resolveAppeal(decision) {
+      if (!currentCommission) return;
+      const noteEl = document.getElementById('mod-resolve-note');
+      const note = noteEl ? noteEl.value.trim() : '';
+      try {
+        const updated = await ArtEX_API.commissions.resolveAppeal(currentCommission.id, decision, note);
+        currentCommission = updated;
+        ArtEX_Auth.toast(decision === 'favor_artist'
+          ? 'Вердикт вынесен в пользу художника! Средства переведены.'
+          : 'Вердикт вынесен в пользу клиента! 100% средств возвращено.', 'success');
+        await loadCommissions();
+        await selectCommission(updated.id);
+      } catch (err) {
+        ArtEX_Auth.toast(err.message || 'Ошибка вынесения решения', 'error');
       }
     }
 
     function updateStepper(status) {
+      const normalized = status === 'revision_requested' ? 'in_progress' : status;
       const steps = ['requested', 'accepted', 'payment_held', 'in_progress', 'delivered', 'completed'];
-      const currentIdx = steps.indexOf(status);
+      const currentIdx = steps.indexOf(normalized);
 
       document.querySelectorAll('.step-node').forEach((node) => {
         const stepName = node.dataset.step;
@@ -684,7 +1061,7 @@
       try {
         const chat = await ArtEX_API.chats.getById(chatId);
         renderMessages(chat.messages || []);
-      } catch (err) {
+      } catch {
         renderMessages([
           { senderId: 'system', senderName: 'ArtEX Validator', text: '🛡️ Чат сделки готов к переписке.' }
         ]);
@@ -740,51 +1117,142 @@
       }
     }
 
-    let pendingDeliverDataUrl = '';
+    // --- Delivery Modal (Watermarked Preview + Locked Original + Style Fingerprint) ---
     document.getElementById('deliver-file').addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
       const errEl = document.getElementById('modal-deliver-error');
+      const hint = document.getElementById('deliver-file-hint');
       errEl.textContent = '';
-      if (!file) { pendingDeliverDataUrl = ''; return; }
+      if (!file) { preparedDelivery = null; hint.textContent = ''; return; }
       try {
-        pendingDeliverDataUrl = await ArtEX_Auth.compressImageFile(file, 1200, 0.82);
-        ArtEX_Auth.toast('Превью загружено, нажмите «Отправить превью»', 'info');
+        hint.textContent = 'Накладываем защитный водяной знак и готовим файл к ИИ-проверке...';
+        preparedDelivery = await ArtEX_Auth.prepareProtectedImage(file, (activeUser && activeUser.username) || 'Artist');
+        hint.textContent = '🔒 Превью с водяным знаком готово! Оригинал защищён до одобрения клиента.';
       } catch (err) {
-        pendingDeliverDataUrl = '';
+        preparedDelivery = null;
+        hint.textContent = '';
         errEl.textContent = err.message;
       }
     });
 
     function openDeliverModal() {
-      pendingDeliverDataUrl = '';
+      preparedDelivery = null;
       document.getElementById('deliver-file').value = '';
+      document.getElementById('deliver-file-hint').textContent = '';
       document.getElementById('modal-deliver-error').textContent = '';
       document.getElementById('deliver-url').value = '';
       document.getElementById('deliver-comment').value = '';
       document.getElementById('modal-deliver').style.display = 'flex';
     }
-
-    function closeDeliverModal() {
-      document.getElementById('modal-deliver').style.display = 'none';
-    }
+    function closeDeliverModal() { document.getElementById('modal-deliver').style.display = 'none'; }
 
     async function submitDeliveryOrder() {
       const errEl = document.getElementById('modal-deliver-error');
+      const btn = document.getElementById('deliver-submit-btn');
       errEl.textContent = '';
-      const previewUrl = pendingDeliverDataUrl || document.getElementById('deliver-url').value.trim();
+      const fallbackUrl = document.getElementById('deliver-url').value.trim();
+      const previewUrl = (preparedDelivery && preparedDelivery.previewImageUrl) || fallbackUrl;
       const comment = document.getElementById('deliver-comment').value.trim();
       if (!previewUrl) {
-        errEl.textContent = 'Выберите файл превью или вставьте ссылку URL';
+        errEl.textContent = 'Загрузите файл работы или вставьте ссылку URL';
         return;
       }
+      btn.disabled = true;
+      btn.textContent = '🤖 ИИ-проверка...';
       try {
-        const updated = await ArtEX_API.commissions.submitDelivery(currentCommission.id, previewUrl, comment);
+        const updated = await ArtEX_API.commissions.submitDelivery(currentCommission.id, {
+          previewUrl,
+          originalUrl: (preparedDelivery && preparedDelivery.originalImageUrl) || fallbackUrl,
+          rawMetadata: preparedDelivery ? preparedDelivery.rawMetadata : '',
+          fileName: preparedDelivery ? preparedDelivery.fileName : '',
+          styleFingerprint: preparedDelivery ? preparedDelivery.styleFingerprint : null,
+          comment
+        });
         currentCommission = updated;
         closeDeliverModal();
-        ArtEX_Auth.toast('Работа сдана на проверку заказчику!', 'success');
+        const ai = updated.delivery && updated.delivery.aiVerification;
+        ArtEX_Auth.toast(ai && ai.verdict === 'verified_authentic'
+          ? `✅ ИИ-проверка пройдена! Стиль подтверждён (${ai.portfolioStyleMatchScore}%).`
+          : 'Работа сдана. Проверьте отчёт ArtEX AI Guard в карточке сделки.', ai && ai.verdict === 'verified_authentic' ? 'success' : 'info');
         await selectCommission(currentCommission.id);
       } catch (err) {
         errEl.textContent = err.message || 'Ошибка сдачи работы';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Проверить ИИ и отправить';
+      }
+    }
+
+    // --- Revision Modal ---
+    function openRevisionModal() {
+      document.getElementById('modal-revision-error').textContent = '';
+      document.getElementById('revision-comment').value = '';
+      document.getElementById('modal-revision').style.display = 'flex';
+    }
+    function closeRevisionModal() { document.getElementById('modal-revision').style.display = 'none'; }
+
+    async function submitRevisionRequest() {
+      const errEl = document.getElementById('modal-revision-error');
+      const btn = document.getElementById('revision-submit-btn');
+      const comment = document.getElementById('revision-comment').value.trim();
+      errEl.textContent = '';
+      if (comment.length < 3) {
+        errEl.textContent = 'Опишите, что именно нужно исправить';
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const updated = await ArtEX_API.commissions.requestRevision(currentCommission.id, comment);
+        currentCommission = updated;
+        closeRevisionModal();
+        ArtEX_Auth.toast('Правки отправлены художнику!', 'info');
+        await selectCommission(currentCommission.id);
+      } catch (err) {
+        errEl.textContent = err.message || 'Ошибка запроса правок';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // --- Appeal Modal (Both Client AND Artist) ---
+    function openAppealModal() {
+      if (!currentCommission) return;
+      const isArtist = activeUser && activeUser.id === currentCommission.artistId;
+      document.getElementById('appeal-modal-title').textContent = isArtist
+        ? '⚖️ Апелляция художника разработчикам ArtEX'
+        : '⚖️ Апелляция клиента разработчикам ArtEX';
+      document.getElementById('appeal-modal-desc').textContent = isArtist
+        ? 'Если ИИ-система посчитала, что стиль не совпадает с вашим портфолио, но вы честно выполнили работу по ТЗ клиента — опишите это и приложите детали процесса (WIP/слои). Разработчики ArtEX проверят вручную.'
+        : 'Если готовая работа не соответствует вашему исходному ТЗ (даже если ИИ подтвердил стиль художника) — опишите расхождения. Разработчики ArtEX проверят переписку, ТЗ и работу и примут справедливое решение.';
+      document.getElementById('modal-appeal-error').textContent = '';
+      document.getElementById('appeal-reason').value = '';
+      document.getElementById('appeal-proof').value = '';
+      document.getElementById('modal-appeal').style.display = 'flex';
+    }
+    function closeAppealModal() { document.getElementById('modal-appeal').style.display = 'none'; }
+
+    async function submitAppeal() {
+      const errEl = document.getElementById('modal-appeal-error');
+      const btn = document.getElementById('appeal-submit-btn');
+      const reason = document.getElementById('appeal-reason').value.trim();
+      const proofNote = document.getElementById('appeal-proof').value.trim();
+      errEl.textContent = '';
+      if (reason.length < 5) {
+        errEl.textContent = 'Подробно укажите причину апелляции (минимум 5 символов)';
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const updated = await ArtEX_API.commissions.openAppeal(currentCommission.id, reason, proofNote);
+        currentCommission = updated;
+        closeAppealModal();
+        ArtEX_Auth.toast('Апелляция отправлена разработчикам ArtEX!', 'info');
+        await loadCommissions();
+        await selectCommission(currentCommission.id);
+      } catch (err) {
+        errEl.textContent = err.message || 'Ошибка подачи апелляции';
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -794,6 +1262,7 @@
         case 'accepted': return 'badge-open';
         case 'payment_held': return 'badge-held';
         case 'in_progress': return 'badge-progress';
+        case 'revision_requested': return 'badge-held';
         case 'delivered': return 'badge-progress';
         case 'completed': return 'badge-completed';
         case 'disputed': return 'badge-disputed';
@@ -806,12 +1275,13 @@
       switch (status) {
         case 'requested': return 'Заявка отправлена';
         case 'accepted': return 'Принято художником';
-        case 'payment_held': return '🔒 Депозит в Escrow';
+        case 'payment_held': return '🔒 Оплата в Escrow';
         case 'in_progress': return '🎨 В работе';
-        case 'delivered': return '📤 Сдано на проверку';
-        case 'completed': return '🎉 Завершено & Выплачено';
-        case 'disputed': return '⚠️ В споре';
-        case 'cancelled': return '❌ Отменено';
+        case 'revision_requested': return '✏️ Запрошены правки';
+        case 'delivered': return '🤖 Сдано на проверку';
+        case 'completed': return '🎉 Выполнено & Выплачено';
+        case 'disputed': return '⚖️ На апелляции';
+        case 'cancelled': return '❌ Отменено / Возврат';
         default: return status;
       }
     }
@@ -832,10 +1302,7 @@
       }
       document.getElementById('modal-new').style.display = 'flex';
     }
-
-    function closeNewModal() {
-      document.getElementById('modal-new').style.display = 'none';
-    }
+    function closeNewModal() { document.getElementById('modal-new').style.display = 'none'; }
 
     async function createCommissionOrder() {
       const errEl = document.getElementById('modal-new-error');
@@ -848,14 +1315,8 @@
       const price = Number(document.getElementById('modal-price').value);
       const deadline = document.getElementById('modal-deadline').value.trim();
 
-      if (!artistId) {
-        errEl.textContent = 'Выберите художника';
-        return;
-      }
-      if (!title) {
-        errEl.textContent = 'Введите название заказа';
-        return;
-      }
+      if (!artistId) { errEl.textContent = 'Выберите художника'; return; }
+      if (!title) { errEl.textContent = 'Введите название заказа'; return; }
 
       btn.disabled = true;
       try {
@@ -869,6 +1330,7 @@
         document.getElementById('modal-title').value = '';
         document.getElementById('modal-desc').value = '';
         closeNewModal();
+        ArtEX_Auth.toast('Заказ создан! Ожидайте подтверждения художника.', 'success');
         await loadCommissions();
         await selectCommission(newOrder.id);
       } catch (err) {
