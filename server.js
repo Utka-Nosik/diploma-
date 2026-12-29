@@ -50,7 +50,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     app: 'ArtEX Platform Backend',
-    version: '2.2.2',
+    version: '2.2.3',
     database: isDbConnected() ? 'MongoDB Atlas (Connected)' : 'Local File Store (db.json)',
     timestamp: new Date().toISOString()
   });
