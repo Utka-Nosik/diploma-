@@ -239,9 +239,9 @@
     <!-- Hero Banner -->
     <section class="hero">
       <div class="hero-text">
-        <div class="hero-badge">🛡️ Защита авторства • 🤖 Анти-ИИ проверка • ⚖️ Безопасная сделка</div>
+        <div class="hero-badge">🛡️ Защита авторства • ✓ Подлинные работы • ⚖️ Безопасная сделка</div>
         <h1>Платформа честных сделок для художников</h1>
-        <p>Все работы защищены водяными знаками и блокировкой копирования — чистый оригинал открывается только после оплаты. ИИ-проверка блокирует нейросетевой спам и защищает художников при заказах.</p>
+        <p>Выбирайте оригинальные работы или заказывайте индивидуальные иллюстрации. Оригиналы защищены от копирования и открываются только после оплаты, а проверка авторства и стиля защищает обе стороны сделки.</p>
       </div>
       <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
         <button type="button" class="btn btn-secondary" onclick="openVerifyCertModal()">
@@ -275,12 +275,12 @@
     </div>
   </main>
 
-  <!-- Modal: Publish Artwork (with automatic watermark + Anti-AI Guard) -->
+  <!-- Modal: Publish Artwork -->
   <div class="modal-overlay" id="modal-upload">
     <div class="modal-box">
       <h3 style="margin-bottom: 10px;">Опубликовать работу в галерее</h3>
       <div class="guard-note">
-        <strong>🔒 5 уровней защиты ArtEX:</strong> водяной знак с именем зрителя, закрытый оригинал, <strong>SHA-256 сертификат авторства</strong>, <strong>Анти-плагиат (dHash)</strong> и <strong>Anti-AI Cloak</strong> против обучения нейросетей.
+        <strong>🔒 Защита автора на ArtEX:</strong> чистый оригинал хранится закрыто до покупки, выдаётся цифровой <strong>SHA-256 паспорт авторства</strong>, работает защита от плагиата (дубликатов) и деликатный водяной знак на превью.
       </div>
       <form id="upload-form">
         <div class="form-group">
@@ -304,7 +304,7 @@
         <div class="form-group">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
             <input type="checkbox" id="art-cloak-toggle" checked style="width:auto;">
-            <span>🛡️ Наложить Anti-AI Cloak (защитный шум от парсинга ИИ на превью)</span>
+            <span>🛡️ Защитить превью незаметным слоем от автоматического парсинга</span>
           </label>
         </div>
         <div class="form-group">
@@ -326,7 +326,7 @@
         <div id="upload-error" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 10px; line-height: 1.4;"></div>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
           <button type="button" class="btn btn-secondary" onclick="closeUploadModal()">Отмена</button>
-          <button type="submit" class="btn" id="upload-submit">Проверить ИИ и опубликовать</button>
+          <button type="submit" class="btn" id="upload-submit">Проверить и опубликовать</button>
         </div>
       </form>
     </div>
@@ -351,18 +351,43 @@
     </div>
   </div>
 
-  <!-- Modal: Buy Artwork (1-click KZT Balance + instant clean original unlock) -->
+  <!-- Modal: Artwork Large Preview Lightbox -->
+  <div class="modal-overlay" id="modal-art-lightbox" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box" style="width: 680px; padding: 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+        <div>
+          <strong id="lb-title" style="font-size:1.08rem;"></strong>
+          <div id="lb-meta" style="font-size:0.82rem;color:var(--text-muted);"></div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-art-lightbox').style.display='none'">Закрыть</button>
+      </div>
+      <div id="lb-image-wrap"></div>
+      <p id="lb-desc" style="font-size:0.86rem;color:var(--text-muted);margin:10px 0;"></p>
+      <div id="lb-actions" style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Buy Artwork (2-Step Confirmation with preview & checkbox) -->
   <div class="modal-overlay" id="modal-buy">
     <div class="modal-box">
-      <h3 style="margin-bottom: 12px;">Покупка работы в ArtEX</h3>
+      <h3 id="buy-modal-title" style="margin-bottom: 12px;">Покупка работы — Шаг 1 из 2</h3>
+      <div id="buy-art-preview" style="margin-bottom: 12px;"></div>
       <div class="pay-summary" id="buy-summary"></div>
+      <div id="buy-step1-check" style="margin-bottom: 12px;">
+        <label style="display:flex;align-items:flex-start;gap:8px;font-size:0.84rem;cursor:pointer;line-height:1.4;">
+          <input type="checkbox" id="buy-agree-checkbox" onchange="onBuyAgreeChange()" style="width:auto;margin-top:3px;">
+          <span>Я ознакомился(ась) с работой и подтверждаю, что хочу приобрести оригинал за указанную сумму.</span>
+        </label>
+      </div>
+      <div id="buy-step2-warn" style="display:none;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:10px 12px;font-size:0.84rem;margin-bottom:12px;line-height:1.45;"></div>
       <div class="pay-status-box" id="buy-status"></div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
         <button type="button" class="btn btn-secondary btn-sm" id="buy-topup-btn" style="display: none;" onclick="quickTopupFromModal()">+100 000 ₸ (тест)</button>
-        <div style="display: flex; gap: 10px; margin-left: auto;">
-          <button type="button" class="btn btn-secondary" onclick="closeBuyModal()">Закрыть</button>
-          <button type="button" class="btn" id="buy-confirm-btn" onclick="confirmPurchase()">Оплатить</button>
+        <div style="display: flex; gap: 8px; margin-left: auto;">
+          <button type="button" class="btn btn-secondary" id="buy-back-btn" style="display: none;" onclick="setBuyStep(1)">← Назад</button>
+          <button type="button" class="btn btn-secondary" id="buy-cancel-btn" onclick="closeBuyModal()">Отмена</button>
+          <button type="button" class="btn" id="buy-confirm-btn" onclick="handleBuyPrimaryClick()">Продолжить →</button>
         </div>
       </div>
     </div>
@@ -381,6 +406,7 @@
     let currentCategory = '';
     let activeUser = null;
     let selectedBuyArtwork = null;
+    let buyStep = 1;
     let preparedUpload = null;
 
     async function startup() {
@@ -432,7 +458,7 @@
 
         return `
           <div class="card">
-            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 220)}
+            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 220, `onclick="openArtLightbox('${esc(art.id)}')"`)}
             <div class="art-card-body">
               <div class="art-header">
                 <span class="art-title">${esc(art.title)}</span>
@@ -440,10 +466,7 @@
               </div>
               <div class="art-artist-row">
                 <a href="/pages/profile.html?id=${encodeURIComponent(art.artistId)}" class="art-artist">@${esc(art.artistName)}</a>
-                <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-                  <span class="ai-verified-pill" title="Проверено ArtEX AI Guard">🤖✓ Не ИИ (${aiScore}%)</span>
-                  ${art.protection && art.protection.antiAiCloakApplied ? `<span class="ai-verified-pill" style="background:#f0fdfa;border-color:#99f6e4;color:#115e59;" title="Защитный шум от обучения нейросетей">🛡️ Cloak</span>` : ''}
-                </div>
+                <span class="ai-verified-pill" title="Подлинность подтверждена ArtEX">✓ Подлинная работа</span>
               </div>
               <p class="art-desc">${esc(art.description || 'Оригинальная работа художника.')}</p>
               <div class="art-tags">
@@ -513,6 +536,24 @@
       }
     }
 
+    function openArtLightbox(artId) {
+      const art = allArtworks.find(a => a.id === artId);
+      if (!art) return;
+      const bc = art.blockchain || {};
+      const isSold = Boolean(bc.isSold);
+      const isOwnerArtist = Boolean(activeUser && activeUser.id === art.artistId);
+
+      document.getElementById('lb-title').textContent = art.title;
+      document.getElementById('lb-meta').textContent = `Автор: @${art.artistName} · ${art.category} · ${Number(art.price || 0).toLocaleString()} ₸`;
+      document.getElementById('lb-image-wrap').innerHTML = ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 380);
+      document.getElementById('lb-desc').textContent = art.description || '';
+      document.getElementById('lb-actions').innerHTML = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openArtworkCert('${esc(art.id)}')">📜 Паспорт авторства</button>
+        ${!isSold && !isOwnerArtist ? `<button type="button" class="btn btn-sm" onclick="document.getElementById('modal-art-lightbox').style.display='none'; openBuyModal('${esc(art.id)}');">Купить за ${Number(art.price || 0).toLocaleString()} ₸</button>` : ''}
+      `;
+      document.getElementById('modal-art-lightbox').style.display = 'flex';
+    }
+
     function openBuyModal(artId) {
       if (!ArtEX_Auth.isAuthenticated()) {
         ArtEX_Auth.toast('Войдите в аккаунт (можно в 1 клик), чтобы купить работу', 'info');
@@ -523,8 +564,20 @@
       const art = allArtworks.find(a => a.id === artId);
       if (!art) return;
       selectedBuyArtwork = art;
+      buyStep = 1;
+      const cb = document.getElementById('buy-agree-checkbox');
+      if (cb) cb.checked = false;
       renderBuyModalContent();
       document.getElementById('modal-buy').style.display = 'flex';
+    }
+
+    function setBuyStep(step) {
+      buyStep = step;
+      renderBuyModalContent();
+    }
+
+    function onBuyAgreeChange() {
+      renderBuyModalContent();
     }
 
     function renderBuyModalContent() {
@@ -534,25 +587,74 @@
       const balance = user && typeof user.balanceKzt === 'number' ? user.balanceKzt : 0;
       const price = Number(art.price || 0);
       const enough = balance >= price;
+      const remaining = balance - price;
+      const agreed = Boolean(document.getElementById('buy-agree-checkbox').checked);
 
       const statusBox = document.getElementById('buy-status');
       statusBox.style.display = 'none';
       statusBox.className = 'pay-status-box';
       statusBox.innerHTML = '';
 
+      const titleEl = document.getElementById('buy-modal-title');
+      const previewEl = document.getElementById('buy-art-preview');
+      const step1Check = document.getElementById('buy-step1-check');
+      const step2Warn = document.getElementById('buy-step2-warn');
+      const backBtn = document.getElementById('buy-back-btn');
       const confirmBtn = document.getElementById('buy-confirm-btn');
       const topupBtn = document.getElementById('buy-topup-btn');
+      const cancelBtn = document.getElementById('buy-cancel-btn');
+      if (cancelBtn) cancelBtn.textContent = 'Отмена';
       confirmBtn.style.display = 'inline-flex';
 
-      document.getElementById('buy-summary').innerHTML = `
-        <div><strong>Работа:</strong> ${esc(art.title)} (@${esc(art.artistName)})</div>
-        <div><strong>Стоимость:</strong> <strong>${price.toLocaleString()} ₸</strong> (95% художнику, 5% комиссия ArtEX)</div>
-        <div><strong>Ваш баланс ArtEX:</strong> <strong style="color:${enough ? '#15803d' : '#b91c1c'}">${balance.toLocaleString()} ₸</strong></div>
-        <div style="font-size:0.81rem;color:#115e59;margin-top:6px;">🔓 Сразу после оплаты защита снимается для вас, и вы сможете скачать чистый оригинал без водяного знака в профиле.</div>
+      previewEl.innerHTML = `
+        <div style="display:flex;gap:12px;align-items:center;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px;">
+          <div style="width:88px;flex-shrink:0;border-radius:6px;overflow:hidden;">
+            ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 66)}
+          </div>
+          <div>
+            <div style="font-weight:700;font-size:0.95rem;">${esc(art.title)}</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);">Художник: @${esc(art.artistName)}</div>
+            <div style="font-size:0.86rem;font-weight:800;color:var(--primary);margin-top:2px;">${price.toLocaleString()} ₸</div>
+          </div>
+        </div>
       `;
+
+      document.getElementById('buy-summary').innerHTML = `
+        <div><strong>Сумма к оплате:</strong> <strong>${price.toLocaleString()} ₸</strong> (95% художнику, 5% комиссия ArtEX)</div>
+        <div><strong>Ваш баланс сейчас:</strong> <strong style="color:${enough ? '#15803d' : '#b91c1c'}">${balance.toLocaleString()} ₸</strong>${enough ? ` → после покупки: <strong>${remaining.toLocaleString()} ₸</strong>` : ''}</div>
+        <div style="font-size:0.81rem;color:#115e59;margin-top:6px;">🔓 После подтверждения оплаты чистый оригинал без водяного знака и цифровой паспорт владения сразу появятся в вашем профиле.</div>
+      `;
+
       topupBtn.style.display = enough ? 'none' : 'inline-flex';
-      confirmBtn.disabled = !enough;
-      confirmBtn.textContent = `Оплатить ${price.toLocaleString()} ₸`;
+
+      if (buyStep === 1) {
+        titleEl.textContent = 'Покупка работы — Шаг 1 из 2';
+        step1Check.style.display = 'block';
+        step2Warn.style.display = 'none';
+        backBtn.style.display = 'none';
+        confirmBtn.disabled = !(enough && agreed);
+        confirmBtn.textContent = 'Перейти к подтверждению →';
+      } else {
+        titleEl.textContent = 'Подтверждение оплаты — Шаг 2 из 2';
+        step1Check.style.display = 'none';
+        step2Warn.style.display = 'block';
+        step2Warn.innerHTML = `⚠️ <strong>Подтвердите списание ${price.toLocaleString()} ₸</strong> с вашего баланса за работу «${esc(art.title)}» (@${esc(art.artistName)}).`;
+        backBtn.style.display = 'inline-flex';
+        confirmBtn.disabled = !enough;
+        confirmBtn.textContent = `✅ Подтвердить и оплатить ${price.toLocaleString()} ₸`;
+      }
+    }
+
+    function handleBuyPrimaryClick() {
+      if (buyStep === 1) {
+        if (!document.getElementById('buy-agree-checkbox').checked) {
+          ArtEX_Auth.toast('Поставьте галочку подтверждения перед продолжением', 'info');
+          return;
+        }
+        setBuyStep(2);
+      } else {
+        confirmPurchase();
+      }
     }
 
     async function quickTopupFromModal() {
@@ -594,6 +696,10 @@
         statusBox.className = 'pay-status-box success';
         statusBox.innerHTML = `✅ ${esc(res.message)} Новый баланс: <strong>${res.buyerBalanceKzt.toLocaleString()} ₸</strong>.`;
         btn.style.display = 'none';
+        document.getElementById('buy-back-btn').style.display = 'none';
+        document.getElementById('buy-step2-warn').style.display = 'none';
+        const cancelBtn = document.getElementById('buy-cancel-btn');
+        if (cancelBtn) cancelBtn.textContent = 'Готово';
         ArtEX_Auth.toast('Покупка завершена! Чистый оригинал доступен в профиле.', 'success');
         await loadArtworks();
       } catch (err) {
@@ -685,11 +791,11 @@
       try {
         const useCloak = document.getElementById('art-cloak-toggle').checked;
         hint.style.display = 'block';
-        hint.textContent = 'Накладываем водяной знак, Anti-AI Cloak и вычисляем dHash отпечаток...';
+        hint.textContent = 'Подготавливаем защищённое превью и цифровой отпечаток...';
         preparedUpload = await ArtEX_Auth.prepareProtectedImage(file, (activeUser && activeUser.username) || 'Artist', { applyAntiAiCloak: useCloak });
         preview.src = preparedUpload.previewImageUrl;
         preview.style.display = 'block';
-        hint.textContent = `🔒 Защита готова! dHash: ${preparedUpload.perceptualHash}${preparedUpload.antiAiCloakApplied ? ' • 🛡️ Anti-AI Cloak активен' : ''}.`;
+        hint.textContent = `🔒 Превью готово! Цифровой отпечаток: ${preparedUpload.perceptualHash}`;
       } catch (err) {
         preparedUpload = null;
         preview.style.display = 'none';
@@ -712,7 +818,7 @@
       }
 
       submitBtn.disabled = true;
-      submitBtn.textContent = '🤖 Проверка ArtEX AI Guard...';
+      submitBtn.textContent = 'Проверка подлинности...';
       try {
         const created = await ArtEX_API.artworks.create({
           title: document.getElementById('art-title-input').value.trim(),
@@ -729,14 +835,13 @@
           description: document.getElementById('art-desc-input').value.trim()
         });
         closeUploadModal();
-        const score = created.aiVerification ? created.aiVerification.aiAuthenticityScore : 95;
-        ArtEX_Auth.toast(`🤖✓ Проверка пройдена (${score}% Не ИИ)! Работа опубликована с защитой.`, 'success');
+        ArtEX_Auth.toast('✓ Подлинность подтверждена! Работа опубликована с защитой оригинала.', 'success');
         await loadArtworks();
       } catch (err) {
         errEl.textContent = err.message || 'Ошибка публикации';
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Проверить ИИ и опубликовать';
+        submitBtn.textContent = 'Проверить и опубликовать';
       }
     });
 

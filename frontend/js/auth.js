@@ -158,23 +158,23 @@ const Auth = {
       }
       .protected-art-wm {
         position: absolute;
-        inset: -32%;
+        inset: -15%;
         pointer-events: none;
         display: flex;
         flex-wrap: wrap;
-        align-content: center;
-        justify-content: center;
-        gap: 22px 32px;
-        transform: rotate(-24deg);
-        opacity: 0.36;
+        align-content: space-around;
+        justify-content: space-around;
+        gap: 64px 96px;
+        transform: rotate(-22deg);
+        opacity: 0.13;
         z-index: 2;
       }
       .protected-art-wm span {
         color: #ffffff;
-        font-size: 0.7rem;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
         white-space: nowrap;
       }
       .protected-art-shield {
@@ -183,23 +183,22 @@ const Auth = {
         z-index: 3;
         background: transparent;
       }
-      .protected-art-pill {
+      .protected-art-corner {
         position: absolute;
-        left: 8px;
-        bottom: 8px;
+        right: 8px;
+        bottom: 6px;
         z-index: 4;
-        background: rgba(16, 42, 46, 0.8);
-        color: #ffffff;
-        font-size: 0.69rem;
-        font-weight: 700;
-        padding: 3px 8px;
-        border-radius: 6px;
+        color: rgba(255, 255, 255, 0.72);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
         pointer-events: none;
       }
       @media print {
         .protected-art-wrap img,
         .protected-art-wm,
-        .protected-art-pill {
+        .protected-art-corner {
           visibility: hidden !important;
         }
         .protected-art-wrap::after {
@@ -222,7 +221,7 @@ const Auth = {
     document.addEventListener('contextmenu', (e) => {
       if (e.target && e.target.closest && e.target.closest('.protected-art-wrap')) {
         e.preventDefault();
-        this.toast('🔒 Оригинал защищён ArtEX (водяной знак + Anti-AI Cloak). Чистый файл откроется после покупки или принятия заказа.', 'info');
+        this.toast('🔒 Оригинал защищён ArtEX. Чистый файл без водяного знака откроется после покупки или одобрения заказа.', 'info');
       }
     });
     document.addEventListener('dragstart', (e) => {
@@ -233,19 +232,24 @@ const Auth = {
   },
 
   /**
-   * Renders a protected artwork frame with dynamic personal viewer watermark + transparent anti-copy shield.
+   * Renders a clean, unobtrusive protected artwork frame:
+   * artwork stays crisp and clearly visible while keeping anti-copy shield,
+   * delicate watermark, and subtle viewer corner trace.
    */
-  renderProtectedArt(imageUrl, artistName, title, heightPx = 220) {
+  renderProtectedArt(imageUrl, artistName, title, heightPx = 220, clickHandlerAttr = '') {
     const viewer = this.getCurrentUser();
-    const viewerPart = viewer && viewer.username ? ` · Просмотр: @${this.escapeHtml(viewer.username)}` : ' · PROTECTED';
-    const label = `ArtEX · @${this.escapeHtml(artistName || 'artist')}${viewerPart}`;
-    const tiles = Array.from({ length: 12 }, () => `<span>${label}</span>`).join('');
+    const cornerText = viewer && viewer.username
+      ? `ArtEX · @${this.escapeHtml(viewer.username)}`
+      : `ArtEX · © @${this.escapeHtml(artistName || 'artist')}`;
+    const label = `ArtEX · @${this.escapeHtml(artistName || 'artist')}`;
+    const tiles = Array.from({ length: 4 }, () => `<span>${label}</span>`).join('');
+    const cursorStyle = clickHandlerAttr ? 'cursor:zoom-in;' : '';
     return `
-      <div class="protected-art-wrap" style="width:100%;height:${heightPx}px;" oncontextmenu="return false;">
+      <div class="protected-art-wrap" style="width:100%;height:${heightPx}px;${cursorStyle}" oncontextmenu="return false;" ${clickHandlerAttr}>
         <img src="${this.escapeHtml(imageUrl)}" alt="${this.escapeHtml(title || 'Artwork')}" draggable="false" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
         <div class="protected-art-wm" aria-hidden="true">${tiles}</div>
         <div class="protected-art-shield" aria-hidden="true"></div>
-        <span class="protected-art-pill">🔒 Защита оригинала</span>
+        <span class="protected-art-corner">${cornerText}</span>
       </div>
     `;
   },
@@ -368,8 +372,8 @@ const Auth = {
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
           <span class="badge badge-open">🔒 Оригинал защищён</span>
-          ${cert.antiAiCloakApplied ? '<span class="badge badge-held">🛡️ Anti-AI Cloak активен</span>' : ''}
-          <span class="badge badge-completed">🤖 Анти-ИИ проверено</span>
+          ${cert.antiAiCloakApplied ? '<span class="badge badge-held">🛡️ Защита от парсинга активна</span>' : ''}
+          <span class="badge badge-completed">✓ Подлинность подтверждена</span>
         </div>
 
         <div style="font-size:0.82rem;margin-bottom:14px;">
@@ -616,7 +620,7 @@ const Auth = {
           const i = (y * prevW + x) * 4;
           const phase = (((x * 3 + y * 5) % 8) < 4) ? 1 : -1;
           const wave = Math.sin(x * 0.75 + y * 0.55) > 0 ? 1 : -1;
-          const shift = phase * wave * 4;
+          const shift = phase * wave * 3;
           // Opposing R/B channel micro-perturbation preserves perceived luminance for humans
           d[i] = clampByte(d[i] + shift);
           d[i + 2] = clampByte(d[i + 2] - shift);
@@ -625,21 +629,21 @@ const Auth = {
       pCtx.putImageData(imgData, 0, 0);
     }
 
-    // Bake tiled diagonal watermark right into preview pixels
+    // Bake subtle, unobtrusive diagonal watermark right into preview pixels
     pCtx.save();
     pCtx.translate(prevW / 2, prevH / 2);
-    pCtx.rotate(-Math.PI / 7);
-    const fontSize = Math.max(14, Math.round(Math.min(prevW, prevH) * 0.042));
-    pCtx.font = `700 ${fontSize}px sans-serif`;
+    pCtx.rotate(-Math.PI / 8);
+    const fontSize = Math.max(13, Math.round(Math.min(prevW, prevH) * 0.032));
+    pCtx.font = `600 ${fontSize}px sans-serif`;
     pCtx.textAlign = 'center';
-    const wmText = `ArtEX PROTECTED · @${artistName}`;
-    const stepX = Math.max(240, fontSize * 16);
-    const stepY = Math.max(95, fontSize * 4.5);
+    const wmText = `ArtEX · @${artistName}`;
+    const stepX = Math.max(360, fontSize * 20);
+    const stepY = Math.max(180, fontSize * 8);
     for (let y = -prevH; y <= prevH; y += stepY) {
       for (let x = -prevW; x <= prevW; x += stepX) {
-        pCtx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        pCtx.fillStyle = 'rgba(0, 0, 0, 0.11)';
         pCtx.fillText(wmText, x + 1, y + 1);
-        pCtx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        pCtx.fillStyle = 'rgba(255, 255, 255, 0.18)';
         pCtx.fillText(wmText, x, y);
       }
     }

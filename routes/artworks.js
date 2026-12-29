@@ -72,11 +72,11 @@ function formatArtwork(art, viewer, artistWalletMap = {}) {
     originalImageUrl: unlocked ? (originalImageUrl || rest.imageUrl) : null,
     protection,
     aiVerification: rest.aiVerification || {
-      engine: 'ArtEX AI Guard v1',
+      engine: 'ArtEX Authenticity Guard v1',
       aiAuthenticityScore: 95,
       isAiSuspected: false,
       verdict: 'authentic_human',
-      summary: 'ИИ-проверка пройдена: оригинальная работа художника.'
+      summary: 'Проверка подлинности пройдена: оригинальная авторская работа художника.'
     },
     blockchain: {
       priceEth,

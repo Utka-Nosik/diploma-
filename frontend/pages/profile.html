@@ -251,8 +251,8 @@
             <span class="p-stat-lbl">Активных в работе</span>
           </div>
           <div class="p-stat">
-            <span class="p-stat-val">🤖 + ⚖️</span>
-            <span class="p-stat-lbl">ИИ-защита + Арбитраж</span>
+            <span class="p-stat-val">🛡️ + ⚖️</span>
+            <span class="p-stat-lbl">Защита + Арбитраж</span>
           </div>
         </div>
       </div>
@@ -263,7 +263,7 @@
       <button class="tab-btn active" onclick="switchTab('portfolio', this)">🖼️ Портфолио автора</button>
       <button class="tab-btn" onclick="switchTab('owned', this)">🛍️ Купленные работы</button>
       <button class="tab-btn" onclick="switchTab('pricing', this)">💰 Прайс-лист на заказы</button>
-      <button class="tab-btn" onclick="switchTab('escrow', this)">🛡️ Защита и ИИ-проверка</button>
+      <button class="tab-btn" onclick="switchTab('escrow', this)">🛡️ Защита работ и сделок</button>
     </div>
 
     <!-- Tab 1: Portfolio -->
@@ -303,11 +303,11 @@
     <div id="tab-escrow" class="card" style="display: none; padding: 32px; line-height: 1.6;">
       <h2 style="margin-bottom: 14px; color: var(--primary);">🛡️ 5 уровней защиты художников и покупателей в ArtEX</h2>
       <ol style="padding-left: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;">
-        <li><strong>Защита оригинала + персональный водяной знак + запрет печати:</strong> на публичных превью вшит водяной знак с именем зрителя, отключена печать (`@media print`) и ПКМ. Чистый оригинал хранится на сервере и открывается только после оплаты или одобрения заказа.</li>
-        <li><strong>Цифровой сертификат авторства (SHA-256 паспорт вместо NFT):</strong> при загрузке и покупке ArtEX автоматически фиксирует криптохеш оригинала (`SHA-256`), автора, владельца и историю передачи прав — без криптокошельков и комиссий.</li>
-        <li><strong>Анти-плагиат перезаливов (`dHash`):</strong> система хранит 64-битный визуальный отпечаток каждой работы. Если кто-то заскринит картинку и попробует выложить её от своего имени — публикация автоматически блокируется.</li>
-        <li><strong>Anti-AI Cloak + Анти-ИИ фильтр:</strong> публичные превью защищены незаметным глазу шумом против обучения нейросетей/LoRA, а при загрузке проверяется отсутствие метаданных Midjourney, Stable Diffusion, DALL-E и др.</li>
-        <li><strong>Невидимая метка покупателя + безопасная сделка (Escrow) + апелляция:</strong> в скачиваемый оригинал незаметно вшивается метка владельца (`ARTEX-TRACE`), а при заказах ИИ сверяет стиль с портфолио художника и любой спор решается через двустороннюю апелляцию разработчикам ArtEX.</li>
+        <li><strong>Защита оригинала + деликатный водяной знак + запрет печати:</strong> в галерее работа видна чётко, но защищена от копирования, ПКМ и печати. Чистый оригинал хранится на сервере и открывается только после оплаты или одобрения заказа.</li>
+        <li><strong>Цифровой паспорт авторства (SHA-256 сертификат):</strong> при загрузке и покупке ArtEX автоматически фиксирует криптохеш оригинала (`SHA-256`), автора, владельца и историю передачи прав.</li>
+        <li><strong>Анти-плагиат перезаливов (`dHash`):</strong> система хранит визуальный отпечаток каждой работы. Если кто-то попробует перезалить чужую работу от своего имени — публикация автоматически блокируется.</li>
+        <li><strong>Защита от парсинга и проверка подлинности:</strong> публичные превью защищены незаметным слоем от автоматического копирования, а при загрузке проверяется подлинность авторской работы.</li>
+        <li><strong>Невидимая метка покупателя + безопасная сделка (Escrow) + апелляция:</strong> в скачиваемый оригинал незаметно вшивается метка владельца (`ARTEX-TRACE`), а при заказах система сверяет стиль с портфолио художника, и любой спор решается через двустороннюю апелляцию команде ArtEX.</li>
       </ol>
       <a href="/pages/chats.html" class="btn">Перейти к сделкам и арбитражу</a>
     </div>
@@ -551,7 +551,7 @@
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge ${isSold ? 'badge-completed' : 'badge-held'}">${isSold ? 'Продано' : esc(art.category)}</span>
-              <span class="badge badge-open">🤖✓ Не ИИ</span>
+              <span class="badge badge-open">✓ Подлинная</span>
             </div>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">${esc(art.description || '')}</p>
             ${isSold ? `<p style="font-size: 0.8rem; margin-bottom: 10px; color: #15803d;">Владелец: @${esc(bc.ownerUsername || 'Коллекционер')}</p>` : ''}
