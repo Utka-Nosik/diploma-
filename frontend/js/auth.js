@@ -1,5 +1,5 @@
 /**
- * ArtEX Auth, Session, Toast, Image Compression & Tester Feedback Utilities
+ * ArtEX Auth, Session, Toast, Protected Watermark Image Pipeline & Tester Feedback Utilities
  */
 const Auth = {
   escapeHtml(str) {
@@ -80,7 +80,7 @@ const Auth = {
     if (user && this.isAuthenticated()) {
       if (dot) dot.style.background = 'var(--success)';
       const bal = typeof user.balanceKzt === 'number' ? ` · ${user.balanceKzt.toLocaleString()} ₸` : '';
-      el.innerHTML = `<a href="/pages/profile.html?id=${encodeURIComponent(user.id)}" style="color:inherit;text-decoration:none;">${this.escapeHtml(user.username)}${bal}</a> · <a href="#" onclick="ArtEX_Auth.logout(); return false;" style="color:inherit;text-decoration:underline;">Выйти</a>`;
+      el.innerHTML = `<a href="/pages/profile.html?id=${encodeURIComponent(user.id)}" style="color:inherit;text-decoration:none;">${this.escapeHtml(user.username)}${bal}</a> · <button type="button" onclick="ArtEX_Auth.logout()" style="background:none;border:none;padding:0;margin:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;">Выйти</button>`;
     } else {
       if (dot) dot.style.background = '#cbd5e1';
       el.innerHTML = `<a href="/pages/login.html" style="color:inherit;text-decoration:none;">Войти / Регистрация</a>`;
@@ -90,6 +90,7 @@ const Auth = {
 
   async initSession(navEl) {
     this.syncNavUser(navEl);
+    this.mountProtectionShield();
     this.mountFeedbackWidget();
     if (this.getToken()) {
       const fresh = await this.refreshMe();
@@ -100,7 +101,7 @@ const Auth = {
   },
 
   /**
-   * Non-blocking toast notification (replaces browser alert popups).
+   * Non-blocking toast notification.
    */
   toast(message, type = 'info') {
     let container = document.getElementById('artex-toast-container');
@@ -124,11 +125,121 @@ const Auth = {
     setTimeout(() => {
       el.style.opacity = '0';
       setTimeout(() => el.remove(), 260);
-    }, 3600);
+    }, 3800);
   },
 
   /**
-   * Compress an uploaded image File into a lightweight JPEG Data URL (fits MongoDB smoothly).
+   * Injects CSS + event protection preventing right-click / drag copying of protected artworks.
+   */
+  mountProtectionShield() {
+    if (document.getElementById('artex-protect-style')) return;
+    const style = document.createElement('style');
+    style.id = 'artex-protect-style';
+    style.textContent = `
+      .protected-art-wrap {
+        position: relative;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        background: #e2e8f0;
+      }
+      .protected-art-wrap img {
+        display: block;
+        pointer-events: none;
+        -webkit-user-drag: none;
+        user-select: none;
+      }
+      .protected-art-wm {
+        position: absolute;
+        inset: -30%;
+        pointer-events: none;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: center;
+        justify-content: center;
+        gap: 24px 36px;
+        transform: rotate(-24deg);
+        opacity: 0.34;
+        z-index: 2;
+      }
+      .protected-art-wm span {
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+        white-space: nowrap;
+      }
+      .protected-art-shield {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        background: transparent;
+      }
+      .protected-art-pill {
+        position: absolute;
+        left: 8px;
+        bottom: 8px;
+        z-index: 4;
+        background: rgba(16, 42, 46, 0.78);
+        color: #ffffff;
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 6px;
+        pointer-events: none;
+      }
+    `;
+    document.head.appendChild(style);
+
+    document.addEventListener('contextmenu', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.protected-art-wrap')) {
+        e.preventDefault();
+        this.toast('🔒 Оригинал защищён ArtEX. Чистый файл без водяного знака откроется после покупки или принятия заказа.', 'info');
+      }
+    });
+    document.addEventListener('dragstart', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.protected-art-wrap')) {
+        e.preventDefault();
+      }
+    });
+  },
+
+  /**
+   * Renders a protected artwork frame with diagonal watermark + transparent anti-copy shield.
+   */
+  renderProtectedArt(imageUrl, artistName, title, heightPx = 220) {
+    const label = `ArtEX · @${this.escapeHtml(artistName || 'artist')}`;
+    const tiles = Array.from({ length: 12 }, () => `<span>${label}</span>`).join('');
+    return `
+      <div class="protected-art-wrap" style="width:100%;height:${heightPx}px;" oncontextmenu="return false;">
+        <img src="${this.escapeHtml(imageUrl)}" alt="${this.escapeHtml(title || 'Artwork')}" draggable="false" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80'">
+        <div class="protected-art-wm" aria-hidden="true">${tiles}</div>
+        <div class="protected-art-shield" aria-hidden="true"></div>
+        <span class="protected-art-pill">🔒 Защита оригинала</span>
+      </div>
+    `;
+  },
+
+  /**
+   * Trigger file download for unlocked clean original (data URL or external URL).
+   */
+  downloadImage(url, filename = 'artex-original.jpg') {
+    if (!url) return;
+    if (url.startsWith('data:image/')) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  },
+
+  /**
+   * Compress an uploaded image File into a lightweight JPEG Data URL (avatars).
    */
   compressImageFile(file, maxSide = 1200, quality = 0.82) {
     return new Promise((resolve, reject) => {
@@ -155,13 +266,182 @@ const Auth = {
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', quality);
-          resolve(dataUrl);
+          resolve(canvas.toDataURL('image/jpeg', quality));
         };
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
     });
+  },
+
+  /**
+   * Full ArtEX Protected Upload Pipeline:
+   * 1) Reads raw binary header BEFORE Canvas to capture real AI generator metadata (PNG/EXIF/XMP).
+   * 2) Extracts pixel-level visual styleFingerprint (brightness, contrast, saturation, warmth, edgeDensity, 6-bin hue histogram).
+   * 3) Generates BOTH clean high-res originalImageUrl (locked on server) AND permanently watermarked previewImageUrl!
+   */
+  async prepareProtectedImage(file, artistName = 'ArtEX') {
+    if (!file || !file.type || !file.type.startsWith('image/')) {
+      throw new Error('Выберите файл изображения (PNG, JPG или WebP)');
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      throw new Error('Файл слишком большой (максимум 15 МБ)');
+    }
+
+    // 1) Read raw header bytes for Anti-AI metadata scanner
+    let rawMetadata = '';
+    try {
+      const headerSlice = file.slice(0, 65536);
+      const buf = await headerSlice.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let str = '';
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        str += (b >= 32 && b <= 126) ? String.fromCharCode(b) : ' ';
+      }
+      rawMetadata = str.replace(/\s{2,}/g, ' ').slice(0, 24000);
+    } catch {
+      rawMetadata = '';
+    }
+
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onerror = () => reject(new Error('Не удалось загрузить изображение'));
+      el.onload = () => resolve(el);
+      el.src = dataUrl;
+    });
+
+    // 2) Clean high-res original (up to 1400px) — locked until purchase/approval
+    let origW = img.width;
+    let origH = img.height;
+    if (origW > 1400 || origH > 1400) {
+      const r = Math.min(1400 / origW, 1400 / origH);
+      origW = Math.round(origW * r);
+      origH = Math.round(origH * r);
+    }
+    const origCanvas = document.createElement('canvas');
+    origCanvas.width = origW;
+    origCanvas.height = origH;
+    origCanvas.getContext('2d').drawImage(img, 0, 0, origW, origH);
+    const originalImageUrl = origCanvas.toDataURL('image/jpeg', 0.88);
+
+    // 3) Extract pixel-level visual styleFingerprint on a fast 96x96 canvas
+    const fpCanvas = document.createElement('canvas');
+    fpCanvas.width = 96;
+    fpCanvas.height = 96;
+    const fpCtx = fpCanvas.getContext('2d');
+    fpCtx.drawImage(img, 0, 0, 96, 96);
+    const pixels = fpCtx.getImageData(0, 0, 96, 96).data;
+    const totalPx = 96 * 96;
+
+    let sumLum = 0;
+    let sumLumSq = 0;
+    let sumSat = 0;
+    let sumWarmth = 0;
+    let edgeAccum = 0;
+    const hueBins = [0, 0, 0, 0, 0, 0];
+
+    for (let y = 0; y < 96; y++) {
+      for (let x = 0; x < 96; x++) {
+        const idx = (y * 96 + x) * 4;
+        const r = pixels[idx] / 255;
+        const g = pixels[idx + 1] / 255;
+        const b = pixels[idx + 2] / 255;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        sumLum += lum;
+        sumLumSq += lum * lum;
+
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const delta = maxC - minC;
+        const sat = maxC === 0 ? 0 : delta / maxC;
+        sumSat += sat;
+        sumWarmth += clamp01((r - b + 1) / 2);
+
+        if (delta > 0.05) {
+          let hue = 0;
+          if (maxC === r) hue = ((g - b) / delta) % 6;
+          else if (maxC === g) hue = (b - r) / delta + 2;
+          else hue = (r - g) / delta + 4;
+          hue = (hue * 60 + 360) % 360;
+          const bin = Math.min(5, Math.floor(hue / 60));
+          hueBins[bin] += 1;
+        }
+
+        if (x < 95 && y < 95) {
+          const idxR = (y * 96 + (x + 1)) * 4;
+          const idxD = ((y + 1) * 96 + x) * 4;
+          const lumR = (0.299 * pixels[idxR] + 0.587 * pixels[idxR + 1] + 0.114 * pixels[idxR + 2]) / 255;
+          const lumD = (0.299 * pixels[idxD] + 0.587 * pixels[idxD + 1] + 0.114 * pixels[idxD + 2]) / 255;
+          const grad = Math.abs(lum - lumR) + Math.abs(lum - lumD);
+          if (grad > 0.14) edgeAccum += 1;
+        }
+      }
+    }
+
+    const avgLum = sumLum / totalPx;
+    const variance = Math.max(0, (sumLumSq / totalPx) - (avgLum * avgLum));
+    const binTotal = hueBins.reduce((a, b) => a + b, 0) || 1;
+    const styleFingerprint = {
+      brightness: Number(avgLum.toFixed(4)),
+      contrast: Number(Math.sqrt(variance).toFixed(4)),
+      saturation: Number((sumSat / totalPx).toFixed(4)),
+      warmth: Number((sumWarmth / totalPx).toFixed(4)),
+      edgeDensity: Number((edgeAccum / (95 * 95)).toFixed(4)),
+      aspectRatio: Number((img.width / Math.max(1, img.height)).toFixed(3)),
+      hueBins: hueBins.map(v => Number((v / binTotal).toFixed(4)))
+    };
+
+    // 4) Permanently baked watermarked public preview (up to 820px)
+    let prevW = img.width;
+    let prevH = img.height;
+    if (prevW > 820 || prevH > 820) {
+      const r = Math.min(820 / prevW, 820 / prevH);
+      prevW = Math.round(prevW * r);
+      prevH = Math.round(prevH * r);
+    }
+    const prevCanvas = document.createElement('canvas');
+    prevCanvas.width = prevW;
+    prevCanvas.height = prevH;
+    const pCtx = prevCanvas.getContext('2d');
+    pCtx.drawImage(img, 0, 0, prevW, prevH);
+
+    // Draw tiled diagonal watermark right into preview pixels so even direct file extraction stays watermarked!
+    pCtx.save();
+    pCtx.translate(prevW / 2, prevH / 2);
+    pCtx.rotate(-Math.PI / 7);
+    const fontSize = Math.max(14, Math.round(Math.min(prevW, prevH) * 0.042));
+    pCtx.font = `700 ${fontSize}px sans-serif`;
+    pCtx.textAlign = 'center';
+    const wmText = `ArtEX PROTECTED · @${artistName}`;
+    const stepX = Math.max(240, fontSize * 16);
+    const stepY = Math.max(95, fontSize * 4.5);
+    for (let y = -prevH; y <= prevH; y += stepY) {
+      for (let x = -prevW; x <= prevW; x += stepX) {
+        pCtx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        pCtx.fillText(wmText, x + 1, y + 1);
+        pCtx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        pCtx.fillText(wmText, x, y);
+      }
+    }
+    pCtx.restore();
+
+    const previewImageUrl = prevCanvas.toDataURL('image/jpeg', 0.78);
+
+    return {
+      previewImageUrl,
+      originalImageUrl,
+      rawMetadata,
+      fileName: file.name || '',
+      styleFingerprint
+    };
   },
 
   /**
@@ -232,5 +512,9 @@ const Auth = {
     };
   }
 };
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
+}
 
 window.ArtEX_Auth = Auth;

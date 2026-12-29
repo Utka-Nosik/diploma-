@@ -725,4 +725,247 @@ describe('ArtEX Backend & Security Verification Suite', () => {
     assert.equal(fbList.status, 200);
     assert.ok(fbList.body.some(f => f.id === fbPost.body.feedback.id));
   });
+
+  it('9. Anti-AI Guard blocks AI-generated uploads (422) and locks clean originalImageUrl until purchase', async () => {
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+    // Upload containing Stable Diffusion / Midjourney metadata must be blocked with 422
+    const aiBlocked = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        title: 'Suspected AI Render',
+        imageUrl: tinyPng,
+        rawMetadata: 'Steps: 30, Sampler: Euler a, CFG scale: 7, Midjourney v6',
+        price: 25000
+      })
+    });
+    assert.equal(aiBlocked.status, 422);
+    assert.equal(aiBlocked.body.aiVerification.isAiSuspected, true);
+
+    // Legitimate human artwork stores watermarked preview + locked clean original
+    const cleanOrigUrl = 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1400&q=95';
+    const previewWmUrl = 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=600&q=60';
+    const created = await api('/api/artworks', {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        title: 'Hand-Painted Steppe Horse',
+        imageUrl: previewWmUrl,
+        originalImageUrl: cleanOrigUrl,
+        styleFingerprint: {
+          brightness: 0.48,
+          contrast: 0.27,
+          saturation: 0.58,
+          warmth: 0.55,
+          edgeDensity: 0.33,
+          aspectRatio: 1.33,
+          hueBins: [0.2, 0.15, 0.12, 0.13, 0.22, 0.18]
+        },
+        price: 20000
+      })
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.aiVerification.verdict, 'authentic_human');
+    const artId = created.body.id;
+
+    // Guest / non-buyer cannot see originalImageUrl or download original (403)
+    const publicGet = await api(`/api/artworks/${artId}`);
+    assert.equal(publicGet.status, 200);
+    assert.equal(publicGet.body.originalImageUrl, null);
+    assert.equal(publicGet.body.hasOriginalUnlocked, false);
+
+    const blockedOrig = await api(`/api/artworks/${artId}/original`, {
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(blockedOrig.status, 403);
+
+    // After outsider buys the artwork, clean original unlocks (200)
+    const buyRes = await api(`/api/artworks/${artId}/buy`, {
+      method: 'POST',
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(buyRes.status, 200);
+
+    const unlockedOrig = await api(`/api/artworks/${artId}/original`, {
+      headers: authHeader(outsiderToken)
+    });
+    assert.equal(unlockedOrig.status, 200);
+    assert.equal(unlockedOrig.body.originalImageUrl, cleanOrigUrl);
+  });
+
+  it('10. Commission AI Portfolio Style Check, revisions, locked delivery original, and two-sided appeals (Client & Artist) resolved by Developer', async () => {
+    // --- Scenario A: AI verifies style match, client requests revision, then files Client Appeal -> Developer rules favor_artist ---
+    const createA = await api('/api/commissions', {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({
+        title: 'Custom Portrait with Neon Jacket',
+        description: 'Half-body portrait matching your usual warm-neon style.',
+        artistId: artistUserId,
+        price: 30000,
+        deadline: '5 дней'
+      })
+    });
+    assert.equal(createA.status, 201);
+    const commA = createA.body.id;
+
+    // Accept -> Hold Escrow -> Start Work
+    assert.equal((await api(`/api/commissions/${commA}/status`, { method: 'PATCH', headers: authHeader(artistToken), body: JSON.stringify({ status: 'accepted' }) })).status, 200);
+    assert.equal((await api(`/api/commissions/${commA}/status`, { method: 'PATCH', headers: authHeader(outsiderToken), body: JSON.stringify({ status: 'payment_held' }) })).status, 200);
+    assert.equal((await api(`/api/commissions/${commA}/status`, { method: 'PATCH', headers: authHeader(artistToken), body: JSON.stringify({ status: 'in_progress' }) })).status, 200);
+
+    // Artist submits v1 matching portfolio fingerprint
+    const deliv1 = await api(`/api/commissions/${commA}/deliver`, {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        previewUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=600&q=60',
+        originalUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1400&q=95',
+        comment: 'Готова первая версия!',
+        styleFingerprint: {
+          brightness: 0.47,
+          contrast: 0.28,
+          saturation: 0.59,
+          warmth: 0.54,
+          edgeDensity: 0.34,
+          aspectRatio: 1.33,
+          hueBins: [0.2, 0.15, 0.12, 0.13, 0.22, 0.18]
+        }
+      })
+    });
+    assert.equal(deliv1.status, 200);
+    assert.equal(deliv1.body.delivery.aiVerification.verdict, 'verified_authentic');
+    assert.ok(deliv1.body.delivery.aiVerification.portfolioStyleMatchScore >= 58);
+
+    // Client cannot download clean original before completion (403)
+    const dlBefore = await api(`/api/commissions/${commA}/download`, { headers: authHeader(outsiderToken) });
+    assert.equal(dlBefore.status, 403);
+
+    // Client requests revision with specific feedback
+    const revRes = await api(`/api/commissions/${commA}/revision`, {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({ comment: 'Сделайте куртку чуть ярче' })
+    });
+    assert.equal(revRes.status, 200);
+    assert.equal(revRes.body.status, 'revision_requested');
+
+    // Artist submits v2
+    const deliv2 = await api(`/api/commissions/${commA}/deliver`, {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        previewUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=600&q=60',
+        originalUrl: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1400&q=95',
+        comment: 'Исправил цвет куртки!',
+        styleFingerprint: {
+          brightness: 0.48,
+          contrast: 0.27,
+          saturation: 0.58,
+          warmth: 0.55,
+          edgeDensity: 0.33,
+          aspectRatio: 1.33,
+          hueBins: [0.2, 0.15, 0.12, 0.13, 0.22, 0.18]
+        }
+      })
+    });
+    assert.equal(deliv2.status, 200);
+    assert.equal(deliv2.body.delivery.version, 2);
+
+    // Client files appeal to developers
+    const clientAppeal = await api(`/api/commissions/${commA}/appeal`, {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({ reason: 'Мне всё равно кажется оттенок не тот' })
+    });
+    assert.equal(clientAppeal.status, 200);
+    assert.equal(clientAppeal.body.status, 'disputed');
+    assert.equal(clientAppeal.body.appeal.filedByRole, 'client');
+
+    // Non-moderator cannot resolve appeal (403)
+    const badResolve = await api(`/api/commissions/${commA}/appeal/resolve`, {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({ decision: 'favor_artist' })
+    });
+    assert.equal(badResolve.status, 403);
+
+    // Moderator resolves in favor of artist -> status completed, clean original unlocked!
+    const resolveArtist = await api(`/api/commissions/${commA}/appeal/resolve`, {
+      method: 'POST',
+      headers: authHeader(modToken),
+      body: JSON.stringify({ decision: 'favor_artist', resolutionNote: 'Сверили с ТЗ и портфолио — художник прав.' })
+    });
+    assert.equal(resolveArtist.status, 200);
+    assert.equal(resolveArtist.body.status, 'completed');
+    assert.equal(resolveArtist.body.appeal.decision, 'favor_artist');
+
+    const dlAfter = await api(`/api/commissions/${commA}/download`, { headers: authHeader(outsiderToken) });
+    assert.equal(dlAfter.status, 200);
+    assert.match(dlAfter.body.originalUrl, /w=1400/);
+
+    // --- Scenario B: AI detects style_mismatch -> Artist files Artist Appeal -> Developer rules favor_client (100% refund) ---
+    const createB = await api('/api/commissions', {
+      method: 'POST',
+      headers: authHeader(outsiderToken),
+      body: JSON.stringify({
+        title: 'Dark Minimalist Sketch',
+        description: 'Wanted anime neon character, not dark monochrome.',
+        artistId: artistUserId,
+        price: 25000
+      })
+    });
+    assert.equal(createB.status, 201);
+    const commB = createB.body.id;
+
+    assert.equal((await api(`/api/commissions/${commB}/status`, { method: 'PATCH', headers: authHeader(artistToken), body: JSON.stringify({ status: 'accepted' }) })).status, 200);
+    assert.equal((await api(`/api/commissions/${commB}/status`, { method: 'PATCH', headers: authHeader(outsiderToken), body: JSON.stringify({ status: 'payment_held' }) })).status, 200);
+    assert.equal((await api(`/api/commissions/${commB}/status`, { method: 'PATCH', headers: authHeader(artistToken), body: JSON.stringify({ status: 'in_progress' }) })).status, 200);
+
+    // Radically different style fingerprint triggers style_mismatch
+    const delivMismatch = await api(`/api/commissions/${commB}/deliver`, {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        previewUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=60',
+        originalUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=95',
+        styleFingerprint: {
+          brightness: 0.92,
+          contrast: 0.88,
+          saturation: 0.05,
+          warmth: 0.05,
+          edgeDensity: 0.90,
+          aspectRatio: 0.5,
+          hueBins: [0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+        }
+      })
+    });
+    assert.equal(delivMismatch.status, 200);
+    assert.equal(delivMismatch.body.delivery.aiVerification.verdict, 'style_mismatch');
+
+    // Artist files appeal challenging AI style check
+    const artistAppeal = await api(`/api/commissions/${commB}/appeal`, {
+      method: 'POST',
+      headers: authHeader(artistToken),
+      body: JSON.stringify({
+        reason: 'Я экспериментировал со стилем по просьбе клиента',
+        proofNote: 'Приложил скриншоты слоёв Procreate'
+      })
+    });
+    assert.equal(artistAppeal.status, 200);
+    assert.equal(artistAppeal.body.appeal.filedByRole, 'artist');
+
+    // Developer checks brief and rules favor_client (100% refund, original stays locked)
+    const resolveClient = await api(`/api/commissions/${commB}/appeal/resolve`, {
+      method: 'POST',
+      headers: authHeader(modToken),
+      body: JSON.stringify({ decision: 'favor_client', resolutionNote: 'Работа действительно не соответствует исходному ТЗ.' })
+    });
+    assert.equal(resolveClient.status, 200);
+    assert.equal(resolveClient.body.status, 'cancelled');
+
+    const dlLockedAfterRefund = await api(`/api/commissions/${commB}/download`, { headers: authHeader(outsiderToken) });
+    assert.equal(dlLockedAfterRefund.status, 403);
+  });
 });

@@ -217,7 +217,6 @@
           <img id="p-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80" alt="Avatar" class="profile-large-avatar">
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
             <button id="btn-topup" class="btn btn-secondary" style="display: none;" onclick="topupTestBalance()">💳 +100 000 ₸ (тест)</button>
-            <button id="btn-wallet-action" class="btn btn-secondary" style="display: none;" onclick="toggleWalletLink()">🦊 Привязать MetaMask</button>
             <button id="btn-edit-profile" class="btn btn-secondary" style="display: none;" onclick="openEditModal()">✏️ Редактировать профиль</button>
             <a id="btn-commission" href="/pages/chats.html" class="btn">🛡️ Заказать через Escrow</a>
           </div>
@@ -234,7 +233,6 @@
           <span id="p-joined">📅 На платформе с 2026</span>
           <span id="p-email" style="display: none;">✉️ ...</span>
           <span id="p-balance" style="display: none; font-weight: 700; color: var(--primary);">💳 ...</span>
-          <span id="p-wallet" style="display: none;">🦊 ...</span>
         </div>
 
         <p id="p-bio" class="profile-bio-text">...</p>
@@ -246,15 +244,15 @@
           </div>
           <div class="p-stat">
             <span id="p-stat-comms" class="p-stat-val">0</span>
-            <span id="p-stat-lbl">Завершённых сделок</span>
+            <span class="p-stat-lbl">Завершённых сделок</span>
           </div>
           <div class="p-stat">
             <span id="p-stat-active" class="p-stat-val">0</span>
             <span class="p-stat-lbl">Активных в работе</span>
           </div>
           <div class="p-stat">
-            <span class="p-stat-val">100%</span>
-            <span class="p-stat-lbl">Гарантия выплаты</span>
+            <span class="p-stat-val">🤖 + ⚖️</span>
+            <span class="p-stat-lbl">ИИ-защита + Арбитраж</span>
           </div>
         </div>
       </div>
@@ -265,7 +263,7 @@
       <button class="tab-btn active" onclick="switchTab('portfolio', this)">🖼️ Портфолио автора</button>
       <button class="tab-btn" onclick="switchTab('owned', this)">🛍️ Купленные работы</button>
       <button class="tab-btn" onclick="switchTab('pricing', this)">💰 Прайс-лист на заказы</button>
-      <button class="tab-btn" onclick="switchTab('escrow', this)">🛡️ Защита сделки ArtEX</button>
+      <button class="tab-btn" onclick="switchTab('escrow', this)">🛡️ Защита и ИИ-проверка</button>
     </div>
 
     <!-- Tab 1: Portfolio -->
@@ -301,17 +299,16 @@
       </div>
     </div>
 
-    <!-- Tab 3: Escrow Explanation -->
+    <!-- Tab 3: Protection & Escrow Explanation -->
     <div id="tab-escrow" class="card" style="display: none; padding: 32px; line-height: 1.6;">
-      <h2 style="margin-bottom: 14px; color: var(--primary);">🛡️ Как работает защита сделок ArtEX Escrow</h2>
-      <p style="margin-bottom: 14px;">Платформа ArtEX устраняет риск невыплаты для художника и риск обмана для заказчика:</p>
-      <ol style="padding-left: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 8px;">
-        <li><strong>Заказчик открывает сделку</strong> и описывает задачу с бюджетом (например, 45,000 ₸).</li>
-        <li><strong>Художник принимает заказ</strong>, после чего заказчик замораживает депозит на нейтральном эскроу-счёте.</li>
-        <li><strong>Художник сдаёт превью/результат</strong> через форму сдачи работы, и ArtEX Validator фиксирует это в чате.</li>
-        <li><strong>Заказчик проверяет и утверждает работу:</strong> средства освобождаются художнику. При споре модератор проверяет чат и выносит решение.</li>
+      <h2 style="margin-bottom: 14px; color: var(--primary);">🛡️ Как ArtEX защищает художников и покупателей</h2>
+      <ol style="padding-left: 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;">
+        <li><strong>Защита картин от кражи:</strong> в галерее и при предварительном просмотре заказа показывается только защищённая версия с водяным знаком и блокировкой сохранения. Чистый оригинал хранится на сервере и открывается покупателю только после оплаты или одобрения заказа.</li>
+        <li><strong>Анти-ИИ фильтр при загрузке:</strong> ArtEX AI Guard проверяет каждую загружаемую работу на метаданные и признаки нейросетей (Midjourney, Stable Diffusion, DALL-E и др.), не допуская продажу ИИ-картинок.</li>
+        <li><strong>Безопасная сделка (Escrow) и правки:</strong> клиент вносит оплату на эскроу-счёт ArtEX. Когда художник сдаёт работу, клиент может принять её (деньги уходят художнику, чистый оригинал — клиенту) или запросить конкретные правки.</li>
+        <li><strong>Защита художников сверкой портфолио + двусторонняя апелляция:</strong> ИИ сравнивает сданную работу со стилем портфолио художника. Если стиль подтверждён — клиент не может просто так потребовать возврат; спор решается через апелляцию команде разработчиков ArtEX. Художник также может подать апелляцию, если система ошиблась в оценке стиля.</li>
       </ol>
-      <a href="/pages/chats.html" class="btn">Перейти к моим сделкам</a>
+      <a href="/pages/chats.html" class="btn">Перейти к сделкам и арбитражу</a>
     </div>
   </main>
 
@@ -364,13 +361,11 @@
   </div>
 
   <footer class="footer">
-    <p>ArtEX Kazakhstan — Safe Artist-Client Commission Exchange • Дипломный проект</p>
+    <p>ArtEX Kazakhstan — Безопасная платформа для художников и заказчиков</p>
   </footer>
 
-  <script src="/vendor/ethers.umd.min.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/auth.js"></script>
-  <script src="/js/web3.js"></script>
   <script>
     const esc = (v) => ArtEX_Auth.escapeHtml(v);
     const urlParams = new URLSearchParams(window.location.search);
@@ -417,34 +412,16 @@
           topupBtn.style.display = 'none';
         }
 
-        const walletEl = document.getElementById('p-wallet');
-        if (user.walletAddress) {
-          walletEl.style.display = 'inline';
-          walletEl.innerHTML = `🦊 <a href="https://sepolia.etherscan.io/address/${encodeURIComponent(user.walletAddress)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); text-decoration: none;">${esc(ArtEX_Web3.shortAddress(user.walletAddress))} ↗</a>`;
-        } else {
-          walletEl.style.display = 'none';
-        }
-
-        const walletBtn = document.getElementById('btn-wallet-action');
-        if (isSelf) {
-          walletBtn.style.display = 'inline-flex';
-          walletBtn.textContent = user.walletAddress
-            ? `🦊 Отвязать (${ArtEX_Web3.shortAddress(user.walletAddress)})`
-            : '🦊 Привязать MetaMask';
-        } else {
-          walletBtn.style.display = 'none';
-        }
-
         const roleBadge = document.getElementById('p-role-badge');
-        roleBadge.innerText = isArtist ? 'Художник' : (user.role === 'moderator' ? 'Модератор' : 'Заказчик');
+        roleBadge.innerText = isArtist ? 'Художник' : (user.role === 'moderator' ? 'Разработчик / Арбитр' : 'Заказчик');
         roleBadge.className = `badge ${isArtist ? 'badge-open' : (user.role === 'moderator' ? 'badge-disputed' : 'badge-held')}`;
 
         const statusBadge = document.getElementById('p-status-badge');
         if (isArtist) {
           statusBadge.style.display = 'inline-flex';
           const statusLabel = user.commissionStatus === 'closed'
-            ? '● Commissions Closed'
-            : (user.commissionStatus === 'busy' ? '● Limited Slots' : '● Open for Commissions');
+            ? '● Заказы закрыты'
+            : (user.commissionStatus === 'busy' ? '● Мало слотов' : '● Открыт к заказам');
           statusBadge.innerText = statusLabel;
         } else {
           statusBadge.style.display = 'none';
@@ -477,37 +454,49 @@
         document.getElementById('tier-full-link').href = `/pages/chats.html?artistId=${encodeURIComponent(user.id)}&price=${fullPrice}&tier=${encodeURIComponent('Полная иллюстрация')}`;
 
         renderPortfolio(user.artworks || [], isOwner);
-        renderOwnedArtworks(user.ownedArtworks || []);
+        renderOwnedArtworks(user.ownedArtworks || [], isSelf || (activeUser && activeUser.role === 'moderator'));
       } catch (err) {
         document.getElementById('p-username').innerText = 'Профиль не найден';
         document.getElementById('p-bio').innerText = err.message || 'Ошибка загрузки профиля';
       }
     }
 
-    function renderOwnedArtworks(artworks) {
+    function renderOwnedArtworks(artworks, canDownload) {
       const container = document.getElementById('tab-owned');
       if (artworks.length === 0) {
-        container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">Купленных работ пока нет. Вы можете купить любую картинку в галерее.</div>`;
+        container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">Купленных работ пока нет. Вы можете купить любую работу в галерее.</div>`;
         return;
       }
       container.innerHTML = artworks.map(art => {
-        const bc = art.blockchain || {};
+        const displayImg = canDownload && art.originalImageUrl ? art.originalImageUrl : art.imageUrl;
         return `
         <div class="card">
-          <img src="${esc(art.imageUrl)}" alt="${esc(art.title)}" style="width: 100%; height: 220px; object-fit: cover;">
+          ${canDownload
+            ? `<img src="${esc(displayImg)}" alt="${esc(art.title)}" style="width: 100%; height: 220px; object-fit: cover;">`
+            : ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 220)}
           <div style="padding: 16px;">
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
-            <span class="badge badge-completed" style="margin-bottom: 8px;">✓ В коллекции</span>
+            <span class="badge badge-completed" style="margin-bottom: 8px;">${canDownload ? '🔓 Оригинал без водяного знака' : '✓ В коллекции'}</span>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px;">Автор: @${esc(art.artistName)}</p>
-            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px; gap: 8px;">
               <strong>${Number(art.price || 0).toLocaleString()} ₸</strong>
-              ${bc.txHash
-                ? `<a href="https://sepolia.etherscan.io/tx/${encodeURIComponent(bc.txHash)}" target="_blank" rel="noopener noreferrer" style="font-size:0.82rem;color:var(--primary);text-decoration:none;font-weight:600;">Etherscan ↗</a>`
-                : `<span style="font-size:0.8rem;color:var(--text-muted);">Оплачено с баланса</span>`}
+              ${canDownload
+                ? `<button type="button" class="btn btn-sm" onclick="downloadOwnedArtwork('${esc(art.id)}')">⬇️ Скачать оригинал</button>`
+                : `<span style="font-size:0.8rem;color:var(--text-muted);">Куплено в ArtEX</span>`}
             </div>
           </div>
         </div>`;
       }).join('');
+    }
+
+    async function downloadOwnedArtwork(artId) {
+      try {
+        const res = await ArtEX_API.artworks.getOriginal(artId);
+        ArtEX_Auth.downloadImage(res.originalImageUrl, `${(res.title || 'artex-original').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}.jpg`);
+        ArtEX_Auth.toast('Чистый оригинал без водяного знака скачан!', 'success');
+      } catch (err) {
+        ArtEX_Auth.toast(err.message || 'Не удалось скачать оригинал', 'error');
+      }
     }
 
     async function topupTestBalance() {
@@ -540,12 +529,15 @@
         const isSold = Boolean(bc.isSold);
         return `
         <div class="card">
-          <img src="${esc(art.imageUrl)}" alt="${esc(art.title)}" style="width: 100%; height: 220px; object-fit: cover;">
+          ${ArtEX_Auth.renderProtectedArt(art.imageUrl, art.artistName, art.title, 220)}
           <div style="padding: 16px;">
             <h4 style="margin-bottom: 4px;">${esc(art.title)}</h4>
-            <span class="badge ${isSold ? 'badge-completed' : 'badge-held'}" style="margin-bottom: 8px;">${isSold ? '⛓️ Sold On-Chain' : esc(art.category)}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <span class="badge ${isSold ? 'badge-completed' : 'badge-held'}">${isSold ? 'Продано' : esc(art.category)}</span>
+              <span class="badge badge-open">🤖✓ Не ИИ</span>
+            </div>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">${esc(art.description || '')}</p>
-            ${isSold && bc.txHash ? `<p style="font-size: 0.8rem; margin-bottom: 10px; color: #15803d;">Владелец: @${esc(bc.ownerUsername || '')} · <a href="https://sepolia.etherscan.io/tx/${encodeURIComponent(bc.txHash)}" target="_blank" rel="noopener noreferrer">Etherscan ↗</a></p>` : ''}
+            ${isSold ? `<p style="font-size: 0.8rem; margin-bottom: 10px; color: #15803d;">Владелец: @${esc(bc.ownerUsername || 'Коллекционер')}</p>` : ''}
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px;">
               <strong style="font-size: 1.05rem;">${Number(art.price || 0).toLocaleString()} ₸</strong>
               <div style="display: flex; align-items: center; gap: 10px;">
@@ -557,27 +549,6 @@
         </div>
       `;
       }).join('');
-    }
-
-    async function toggleWalletLink() {
-      const btn = document.getElementById('btn-wallet-action');
-      btn.disabled = true;
-      try {
-        if (viewedProfile && viewedProfile.walletAddress) {
-          if (!confirm('Отвязать текущий MetaMask-кошелёк от профиля?')) {
-            btn.disabled = false;
-            return;
-          }
-          await ArtEX_Web3.unlinkWallet();
-        } else {
-          await ArtEX_Web3.connectAndLinkWallet();
-        }
-        await loadProfile(viewedProfile.id);
-      } catch (err) {
-        ArtEX_Auth.toast(err.message || 'Ошибка операции с MetaMask', 'error');
-      } finally {
-        btn.disabled = false;
-      }
     }
 
     async function deleteArtwork(artId) {

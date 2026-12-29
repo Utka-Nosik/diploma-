@@ -80,6 +80,8 @@ const api = {
     },
     getById: (id) =>
       api.request(`/artworks/${encodeURIComponent(id)}`),
+    getOriginal: (id) =>
+      api.request(`/artworks/${encodeURIComponent(id)}/original`),
     create: (artworkData) =>
       api.request('/artworks', { method: 'POST', body: JSON.stringify(artworkData) }),
     remove: (id) =>
@@ -90,7 +92,7 @@ const api = {
       api.request(`/artworks/${encodeURIComponent(id)}/like`, { method: 'POST' })
   },
 
-  // --- Commissions & Escrow Validator ---
+  // --- Commissions, Escrow, Revisions & Appeals ---
   commissions: {
     getAll: (params = {}) => {
       const qs = new URLSearchParams(params).toString();
@@ -105,11 +107,32 @@ const api = {
         method: 'PATCH',
         body: JSON.stringify({ status, note })
       }),
-    submitDelivery: (id, previewUrl, comment) =>
-      api.request(`/commissions/${encodeURIComponent(id)}/deliver`, {
+    submitDelivery: (id, previewOrPayload, comment) => {
+      const body = typeof previewOrPayload === 'object' && previewOrPayload !== null
+        ? previewOrPayload
+        : { previewUrl: previewOrPayload, comment };
+      return api.request(`/commissions/${encodeURIComponent(id)}/deliver`, {
         method: 'POST',
-        body: JSON.stringify({ previewUrl, comment })
-      })
+        body: JSON.stringify(body)
+      });
+    },
+    requestRevision: (id, comment) =>
+      api.request(`/commissions/${encodeURIComponent(id)}/revision`, {
+        method: 'POST',
+        body: JSON.stringify({ comment })
+      }),
+    openAppeal: (id, reason, proofNote = '') =>
+      api.request(`/commissions/${encodeURIComponent(id)}/appeal`, {
+        method: 'POST',
+        body: JSON.stringify({ reason, proofNote })
+      }),
+    resolveAppeal: (id, decision, resolutionNote = '') =>
+      api.request(`/commissions/${encodeURIComponent(id)}/appeal/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, resolutionNote })
+      }),
+    downloadOriginal: (id) =>
+      api.request(`/commissions/${encodeURIComponent(id)}/download`)
   },
 
   // --- Chats ---
@@ -125,26 +148,6 @@ const api = {
         body: JSON.stringify(body)
       });
     }
-  },
-
-  // --- Web3 / MetaMask (Ethereum Sepolia) ---
-  web3: {
-    getConfig: () =>
-      api.request('/web3/config'),
-    getNonce: () =>
-      api.request('/web3/nonce'),
-    linkWallet: (address, signature) =>
-      api.request('/web3/wallet/link', {
-        method: 'POST',
-        body: JSON.stringify({ address, signature })
-      }),
-    unlinkWallet: () =>
-      api.request('/web3/wallet/link', { method: 'DELETE' }),
-    verifyPurchase: (artworkId, txHash) =>
-      api.request(`/web3/artworks/${encodeURIComponent(artworkId)}/verify-purchase`, {
-        method: 'POST',
-        body: JSON.stringify({ txHash })
-      })
   },
 
   // --- Tester Feedback ---

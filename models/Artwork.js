@@ -9,10 +9,29 @@ const ArtworkSchema = new mongoose.Schema({
   category: { type: String, default: 'Illustration' },
   tags: [{ type: String }],
   imageUrl: { type: String, required: true },
+  originalImageUrl: { type: String, default: null },
   price: { type: Number, default: 0 },
   currency: { type: String, default: 'KZT' },
   likesCount: { type: Number, default: 0 },
   likedBy: [{ type: String }],
+  styleFingerprint: {
+    brightness: { type: Number },
+    contrast: { type: Number },
+    saturation: { type: Number },
+    warmth: { type: Number },
+    edgeDensity: { type: Number },
+    aspectRatio: { type: Number },
+    hueBins: [{ type: Number }]
+  },
+  aiVerification: {
+    engine: { type: String },
+    checkedAt: { type: String },
+    aiAuthenticityScore: { type: Number },
+    isAiSuspected: { type: Boolean, default: false },
+    verdict: { type: String, default: 'authentic_human' },
+    summary: { type: String },
+    signals: [{ type: String }]
+  },
   blockchain: {
     priceEth: { type: String, default: null },
     isSold: { type: Boolean, default: false },

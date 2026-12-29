@@ -17,6 +17,7 @@ const CommissionSchema = new mongoose.Schema({
       'accepted',
       'payment_held',
       'in_progress',
+      'revision_requested',
       'delivered',
       'completed',
       'disputed',
@@ -36,8 +37,42 @@ const CommissionSchema = new mongoose.Schema({
   createdAt: { type: String },
   delivery: {
     previewUrl: { type: String },
+    originalUrl: { type: String },
     submittedAt: { type: String },
-    comment: { type: String }
+    comment: { type: String },
+    version: { type: Number, default: 1 },
+    aiVerification: {
+      engine: { type: String },
+      checkedAt: { type: String },
+      aiAuthenticityScore: { type: Number },
+      isAiSuspected: { type: Boolean },
+      portfolioStyleMatchScore: { type: Number },
+      styleMatchesPortfolio: { type: Boolean },
+      portfolioSampleCount: { type: Number },
+      verdict: { type: String },
+      summary: { type: String },
+      signals: [{ type: String }]
+    }
+  },
+  revisions: [
+    {
+      requestedBy: { type: String },
+      comment: { type: String },
+      timestamp: { type: String }
+    }
+  ],
+  appeal: {
+    isOpen: { type: Boolean, default: false },
+    filedByRole: { type: String, default: null },
+    filedById: { type: String, default: null },
+    filedByName: { type: String, default: null },
+    reason: { type: String, default: '' },
+    proofNote: { type: String, default: '' },
+    filedAt: { type: String, default: null },
+    decision: { type: String, default: null },
+    resolvedBy: { type: String, default: null },
+    resolutionNote: { type: String, default: '' },
+    resolvedAt: { type: String, default: null }
   },
   timeline: [
     {
